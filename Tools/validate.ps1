@@ -35,7 +35,7 @@ Test-Check "Scene exists (Assets/Scenes/Ruins.unity)" {
 }
 
 # 2. Scripts
-foreach ($rel in @('Assets\Scripts\Frontier.cs', 'Assets\Scripts\Encounter.cs', 'Assets\Editor\FrontierBuild.cs')) {
+foreach ($rel in @('Assets\Scripts\Frontier.cs', 'Assets\Scripts\Encounter.cs', 'Assets\Scripts\Ruins.cs', 'Assets\Scripts\SpellFx.cs', 'Assets\Editor\FrontierBuild.cs')) {
     $relPath = $rel
     Test-Check "Script exists ($($relPath -replace '\\', '/'))" {
         $p = Join-Path $projectRoot $relPath
@@ -43,6 +43,10 @@ foreach ($rel in @('Assets\Scripts\Frontier.cs', 'Assets\Scripts\Encounter.cs', 
         if ((Get-Item -LiteralPath $p).Length -eq 0) { return "Empty file: $p" }
         return $true
     }.GetNewClosure()
+}
+
+Test-Check "Spell effect shader available to the player" {
+    return Test-Path -LiteralPath (Join-Path $projectRoot 'Assets\Resources\SpellFx.shader') -PathType Leaf
 }
 
 # 3. Packages/manifest.json

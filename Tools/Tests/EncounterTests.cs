@@ -53,18 +53,18 @@ public static class EncounterTests
         // Far from crystal at baseDensity = 2 -> Density ~ 2 (unlocks P1, blocks P2)
         e.Tick(2.0f, 2.0f, 20.0f, crystalAmbient: 5);
         Assert(e.Density >= 1.99f && e.Density < 2.5f, "Far from crystal, density should be ~2");
-        Assert(e.Preview(2, 1).Contains("Ready"), "P1 should be ready at density 2");
-        Assert(e.Preview(2, 2).Contains("Blocked"), "P2 should be blocked at density 2");
+        Assert(e.Preview(2, 1).Contains("可施放"), "P1 should be ready at density 2");
+        Assert(e.Preview(2, 2).Contains("受阻"), "P2 should be blocked at density 2");
 
         // Close to crystal at baseDensity = 2 -> crystal boost unlocks P2 (>= 5)
         e.Tick(2.0f, 2.0f, 0.5f, crystalAmbient: 5);
         Assert(e.Density >= 5.0f, "Close to crystal at base 2 should boost density >= 5, got " + e.Density);
-        Assert(e.Preview(2, 2).Contains("Ready"), "P2 should be ready with crystal boost");
+        Assert(e.Preview(2, 2).Contains("可施放"), "P2 should be ready with crystal boost");
 
         // Close to crystal at baseDensity = 5 -> crystal boost unlocks P3 (>= 8)
         e.Tick(2.0f, 5.0f, 0.5f);
         Assert(e.Density >= 8.0f, "Close to crystal at base 5 should boost density >= 8, got " + e.Density);
-        Assert(e.Preview(2, 3).Contains("Ready"), "P3 should be ready with crystal boost");
+        Assert(e.Preview(2, 3).Contains("可施放"), "P3 should be ready with crystal boost");
     }
 
     private static void TestChannelAndRelease()
@@ -78,11 +78,11 @@ public static class EncounterTests
         e.Tick(1, 5, 20);
         Assert(e.Density == 5, "Burst must stay at the crystal");
         e.Throughput = 4;
-        Assert(e.Preview(2,2).Contains("Throughput"), "Throughput should cap channeling");
+        Assert(e.Preview(2,2).Contains("通量"), "Throughput should cap channeling");
         e.Efficiency = 2;
-        Assert(e.Preview(2,2).Contains("Ready"), "Efficiency should reduce channel load");
+        Assert(e.Preview(2,2).Contains("可施放"), "Efficiency should reduce channel load");
         e.Control = 3;
-        Assert(e.Preview(2,2).Contains("control"), "Complex formulas need control");
+        Assert(e.Preview(2,2).Contains("控制力"), "Complex formulas need control");
     }
 
     private static void TestSealAndBreak()
@@ -102,7 +102,7 @@ public static class EncounterTests
         Assert(e.Stored < storedBefore && e.Density > 2.0f, "Break should release burst into local density");
 
         e.Toggle();
-        Assert(!e.Sealed && e.Log.Contains("broken"), "Toggle when broken should fail with reason");
+        Assert(!e.Sealed && e.Log.Contains("已破碎"), "Toggle when broken should fail with reason");
     }
 
     private static void TestOutsideCombatHealOnly()
@@ -111,10 +111,10 @@ public static class EncounterTests
         e.Tick(2.0f, 5.0f, 1.0f);
 
         float push = e.Cast(1, 1, 7.0f);
-        Assert(push == 0f && e.Log.Contains("only be cast in combat"), "Wind push outside combat should fail");
+        Assert(push == 0f && e.Log.Contains("只能在战斗中施放"), "Wind push outside combat should fail");
 
         e.Cast(0, 1, 7.0f);
-        Assert(e.Log.Contains("only be cast in combat"), "Thermal outside combat should fail");
+        Assert(e.Log.Contains("只能在战斗中施放"), "Thermal outside combat should fail");
 
         int stamBefore = e.Stamina;
         e.Cast(2, 1, 0f);
@@ -126,7 +126,7 @@ public static class EncounterTests
         var e = new Encounter();
         e.Begin();
         Assert(e.Combat, "Begin should start combat");
-        Assert(e.Order.Contains("Player") && e.Order.Contains("Enemy"), "Order should contain initiative");
+        Assert(e.Order.Contains("玩家") && e.Order.Contains("敌人"), "Order should contain initiative");
         Assert(e.AP == 3, "Player should start turn with 3 AP");
         Assert(e.MoveLeft > 0f, "Player should start turn with movement");
 
@@ -135,12 +135,12 @@ public static class EncounterTests
         Assert(Math.Abs(e.MoveLeft - (moveBefore - 2.0f)) < 0.001f, "SpendMove should reduce MoveLeft");
 
         e.SpendMove(100.0f);
-        Assert(e.Log.Contains("only"), "Overspending MoveLeft should fail with reason");
+        Assert(e.Log.Contains("仅剩"), "Overspending MoveLeft should fail with reason");
 
         // Attack out of melee range (7m)
         int apBefore = e.AP;
         e.Attack(7.0f);
-        Assert(e.AP == apBefore && e.Log.Contains("melee range"), "Attack at 7m should fail");
+        Assert(e.AP == apBefore && e.Log.Contains("近战范围"), "Attack at 7m should fail");
 
         // Spend all AP in melee -> must NOT auto-end turn
         int enemyHpBefore = e.EnemyHP;
@@ -166,7 +166,7 @@ public static class EncounterTests
         Assert(thermalRet == 0f && e.EnemyHP < enemyHpBefore, "Thermal should deal damage and return 0");
 
         float invalidRet = e.Cast(5, 1, 7.0f);
-        Assert(invalidRet == 0f && e.Log.Contains("Invalid principle"), "Invalid principle should fail");
+        Assert(invalidRet == 0f && e.Log.Contains("无效法则"), "Invalid principle should fail");
     }
 
     private static void TestEnemyAutoAttackWithin4mAndLoss()

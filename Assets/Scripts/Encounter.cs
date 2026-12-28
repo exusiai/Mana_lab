@@ -80,7 +80,7 @@ public class Encounter
         Broken = false;
         Order = string.Empty;
         Log = string.Empty;
-        AddLog("Encounter initialized.");
+        AddLog("遭遇战已初始化。");
     }
 
     public void SetSeed(int seed)
@@ -115,20 +115,20 @@ public class Encounter
     {
         if (Broken)
         {
-            AddLog("Cannot toggle seal: crystal is broken.");
+            AddLog("无法切换封印：魔晶已破碎。");
             return;
         }
 
         Sealed = !Sealed;
         if (Sealed) cloud = 0;
-        AddLog(Sealed ? "Crystal sealed." : "Crystal unsealed.");
+        AddLog(Sealed ? "魔晶已封印。" : "魔晶已解封。");
     }
 
     public void Break()
     {
         if (Broken)
         {
-            AddLog("Crystal is already broken.");
+            AddLog("魔晶已经破碎。");
             return;
         }
 
@@ -138,14 +138,14 @@ public class Encounter
         Stored = 0;
         cloud += burst;
         Density += burst * proximity;
-        AddLog("Crystal shattered! Released " + burst.ToString("0.0") + " mana into local density.");
+        AddLog("魔晶碎裂！向周围释放了 " + burst.ToString("0.0") + " 点魔力。");
     }
 
     public void Begin()
     {
         if (Combat)
         {
-            AddLog("Cannot begin: combat is already active.");
+            AddLog("无法开始：战斗已在进行中。");
             return;
         }
 
@@ -167,18 +167,18 @@ public class Encounter
         EnemyFirst = !playerFirst;
 
         Order = playerFirst
-            ? "Player (" + playerRoll + ") -> Enemy (" + enemyRoll + ")"
-            : "Enemy (" + enemyRoll + ") -> Player (" + playerRoll + ")";
+            ? "玩家 (" + playerRoll + ") -> 敌人 (" + enemyRoll + ")"
+            : "敌人 (" + enemyRoll + ") -> 玩家 (" + playerRoll + ")";
 
         RefreshTurnResources();
-        AddLog("Initiative: " + Order + ".");
+        AddLog("先攻顺序：" + Order + "。");
     }
 
     public void EndTurn(float distance)
     {
         if (!Combat || Won || Lost)
         {
-            AddLog("Cannot end turn: no active combat.");
+            AddLog("无法结束回合：当前未处于战斗中。");
             return;
         }
 
@@ -187,46 +187,46 @@ public class Encounter
         {
             int enemyDmg = Math.Max(1, RollDice(1, 6) + EnemyAttackBonus);
             HP = Math.Max(0, HP - enemyDmg);
-            AddLog("Enemy attacks at " + dist.ToString("0.0") + "m for " + enemyDmg + " damage! HP: " + HP + ".");
+            AddLog("敌人在 " + dist.ToString("0.0") + " 米处发动攻击，造成 " + enemyDmg + " 点伤害！生命：" + HP + "。");
             if (HP <= 0)
             {
                 Lost = true;
                 Combat = false;
                 AP = 0;
                 MoveLeft = 0f;
-                AddLog("You have fallen. Combat lost.");
+                AddLog("你已倒下，战斗失败。");
                 return;
             }
         }
         else
         {
-            AddLog("Enemy is at " + dist.ToString("0.0") + "m (> " + EnemyAttackRange.ToString("0.0") + "m) and cannot reach.");
+            AddLog("敌人距离 " + dist.ToString("0.0") + " 米（超过 " + EnemyAttackRange.ToString("0.0") + " 米），无法攻击。");
         }
 
         _turnNumber++;
         int regen = 2 + Math.Max(0, Willpower / 2);
         Stamina = Math.Min(BaseMaxStamina, Stamina + regen);
         RefreshTurnResources();
-        AddLog("Turn " + _turnNumber + " begins. AP: " + AP + ", Move: " + MoveLeft.ToString("0.0") + "m, Stamina: " + Stamina + ".");
+        AddLog("第 " + _turnNumber + " 回合开始。行动点：" + AP + "，移动：" + MoveLeft.ToString("0.0") + " 米，精力：" + Stamina + "。");
     }
 
     public void SpendMove(float meters)
     {
         if (!Combat || Won || Lost)
         {
-            AddLog("Cannot move: no active combat.");
+            AddLog("无法移动：当前未处于战斗中。");
             return;
         }
 
         if (meters <= 0f)
         {
-            AddLog("Cannot move: distance must be positive.");
+            AddLog("无法移动：距离必须大于 0。");
             return;
         }
 
         if (meters > MoveLeft + 0.0001f)
         {
-            AddLog("Cannot move " + meters.ToString("0.0") + "m: only " + MoveLeft.ToString("0.0") + "m left.");
+            AddLog("无法移动 " + meters.ToString("0.0") + " 米：仅剩 " + MoveLeft.ToString("0.0") + " 米移动力。");
             return;
         }
 
@@ -237,26 +237,26 @@ public class Encounter
     {
         if (!Combat || Won || Lost)
         {
-            AddLog("Cannot attack: no active combat.");
+            AddLog("无法攻击：当前未处于战斗中。");
             return;
         }
 
         if (AP < 1)
         {
-            AddLog("Cannot attack: insufficient AP.");
+            AddLog("无法攻击：行动点不足。");
             return;
         }
 
         const int attackStaminaCost = 2;
         if (Stamina < attackStaminaCost)
         {
-            AddLog("Cannot attack: need " + attackStaminaCost + " stamina, have " + Stamina + ".");
+            AddLog("无法攻击：需要 " + attackStaminaCost + " 点精力，当前仅有 " + Stamina + " 点。");
             return;
         }
 
         if (distance > MeleeRange)
         {
-            AddLog("Cannot attack: target at " + distance.ToString("0.0") + "m is beyond melee range (" + MeleeRange.ToString("0.0") + "m).");
+            AddLog("无法攻击：目标距离 " + distance.ToString("0.0") + " 米，超出近战范围（" + MeleeRange.ToString("0.0") + " 米）。");
             return;
         }
 
@@ -264,13 +264,13 @@ public class Encounter
         Stamina -= attackStaminaCost;
         int dmg = Math.Max(1, RollDice(1, 6) + Might);
         EnemyHP = Math.Max(0, EnemyHP - dmg);
-        AddLog("Attacked for " + dmg + " damage! EnemyHP: " + EnemyHP + ".");
+        AddLog("挥剑攻击造成 " + dmg + " 点伤害！敌人生命：" + EnemyHP + "。");
 
         if (EnemyHP <= 0)
         {
             Won = true;
             Combat = false;
-            AddLog("Enemy defeated! Combat won.");
+            AddLog("击败敌人！战斗胜利。");
         }
     }
 
@@ -279,7 +279,7 @@ public class Encounter
         string reason = ValidateCast(principle, power, distance, checkCombatAndRange: true);
         if (reason != null)
         {
-            AddLog("Cast failed: " + reason);
+            AddLog("施法失败：" + reason);
             return 0f;
         }
 
@@ -293,12 +293,12 @@ public class Encounter
         {
             int dmg = power * 4 + Focus + RollDice(1, 4);
             EnemyHP = Math.Max(0, EnemyHP - dmg);
-            AddLog("Cast Thermal (P" + power + ") for " + dmg + " damage! EnemyHP: " + EnemyHP + ".");
+            AddLog("施放炽焰火球（" + power + "阶），造成 " + dmg + " 点伤害！敌人生命：" + EnemyHP + "。");
             if (EnemyHP <= 0)
             {
                 Won = true;
                 Combat = false;
-                AddLog("Enemy defeated! Combat won.");
+                AddLog("击败敌人！战斗胜利。");
             }
             return 0f;
         }
@@ -306,7 +306,7 @@ public class Encounter
         if (principle == 1)
         {
             float push = power * 2.0f + Willpower * 0.5f;
-            AddLog("Cast Wind Push (P" + power + ") pushing target " + push.ToString("0.0") + "m.");
+            AddLog("施放疾风推击（" + power + "阶），将目标击退 " + push.ToString("0.0") + " 米。");
             return push;
         }
 
@@ -314,7 +314,7 @@ public class Encounter
         int prevHp = HP;
         HP = Math.Min(BaseMaxHP, HP + heal);
         int actualHeal = HP - prevHp;
-        AddLog("Cast Self Heal (P" + power + ") for +" + actualHeal + " HP. HP: " + HP + "/" + BaseMaxHP + ".");
+        AddLog("施放生命愈合（" + power + "阶），恢复 " + actualHeal + " 点生命。当前生命：" + HP + "/" + BaseMaxHP + "。");
         return 0f;
     }
 
@@ -322,7 +322,7 @@ public class Encounter
     {
         if (principle < 0 || principle > 2 || power < 1 || power > 3)
         {
-            return "Invalid spell (principle 0..2, power 1..3).";
+            return "无效术式（法则需为 0..2，阶位需为 1..3）。";
         }
 
         string name = GetPrincipleName(principle);
@@ -335,75 +335,75 @@ public class Encounter
         {
             int minDmg = power * 4 + Focus + 1;
             int maxDmg = power * 4 + Focus + 4;
-            effect = minDmg + "-" + maxDmg + " dmg";
+            effect = minDmg + "-" + maxDmg + " 伤害";
         }
         else if (principle == 1)
         {
             float push = power * 2.0f + Willpower * 0.5f;
-            effect = push.ToString("0.0") + "m push";
+            effect = "击退 " + push.ToString("0.0") + " 米";
         }
         else
         {
             int heal = power * 4 + Focus;
-            effect = "+" + heal + " HP";
+            effect = "恢复 +" + heal + " 生命";
         }
 
         string reason = ValidateCast(principle, power, 0f, checkCombatAndRange: false);
-        string status = reason == null ? "Ready" : "Blocked: " + reason;
+        string status = reason == null ? "可施放" : "受阻：" + reason;
 
-        return name + " P" + power + " [" + effect + "] | Need Density " + reqDensity.ToString("0.0")
-            + ", Stamina " + stamCost + ", Control " + (power + principle) + ", AP " + apCost + " | " + status;
+        return name + " " + power + "阶 [" + effect + "] | 需浓度 " + reqDensity.ToString("0.0")
+            + "，精力 " + stamCost + "，控制 " + (power + principle) + "，行动点 " + apCost + " | " + status;
     }
 
     private string ValidateCast(int principle, int power, float distance, bool checkCombatAndRange)
     {
         if (principle < 0 || principle > 2)
         {
-            return "Invalid principle " + principle + " (expected 0..2).";
+            return "无效法则 " + principle + "（应为 0..2）。";
         }
 
         if (power < 1 || power > 3)
         {
-            return "Invalid power " + power + " (expected 1..3).";
+            return "无效阶位 " + power + "（应为 1..3）。";
         }
 
         if (Lost || HP <= 0)
         {
-            return "Cannot cast while defeated.";
+            return "已战败，无法施法。";
         }
 
         if (principle != 2 && !Combat)
         {
-            return GetPrincipleName(principle) + " can only be cast in combat.";
+            return GetPrincipleName(principle) + "只能在战斗中施放。";
         }
 
         if (Combat && (Won || Lost))
         {
-            return "Combat is already over.";
+            return "战斗已结束。";
         }
 
         if (Combat && AP < 1)
         {
-            return "Insufficient AP (need 1).";
+            return "行动点不足（需要 1 点）。";
         }
 
         int stamCost = GetStaminaCost(power);
         if (Stamina < stamCost)
         {
-            return "Insufficient Stamina (need " + stamCost + ", have " + Stamina + ").";
+            return "精力不足（需要 " + stamCost + "，当前 " + Stamina + "）。";
         }
 
         float reqDensity = GetRequiredDensity(power);
-        if (power + principle > Control) return "Insufficient control.";
-        if (reqDensity > Throughput) return "Throughput exceeded.";
+        if (power + principle > Control) return "控制力不足。";
+        if (reqDensity > Throughput) return "魔力通量不足。";
         if (Density + 0.0001f < reqDensity)
         {
-            return "Insufficient Density (need " + reqDensity.ToString("0.0") + ", have " + Density.ToString("0.0") + ").";
+            return "魔力浓度不足（需要 " + reqDensity.ToString("0.0") + "，当前 " + Density.ToString("0.0") + "）。";
         }
 
         if (checkCombatAndRange && principle != 2 && distance > CastRange)
         {
-            return "Target out of range (" + distance.ToString("0.0") + "m > " + CastRange.ToString("0.0") + "m).";
+            return "目标超出射程（" + distance.ToString("0.0") + " 米 > " + CastRange.ToString("0.0") + " 米）。";
         }
 
         return null;
@@ -437,9 +437,9 @@ public class Encounter
 
     private static string GetPrincipleName(int principle)
     {
-        if (principle == 0) return "Thermal";
-        if (principle == 1) return "Wind Push";
-        return "Self Heal";
+        if (principle == 0) return "炽焰火球";
+        if (principle == 1) return "疾风推击";
+        return "生命愈合";
     }
 
     private void AddLog(string message)

@@ -1,5 +1,13 @@
 # Mana / Frontier — Whispering Mana Ruins
 
+## 中文试玩
+
+运行 `Builds\ManaFrontier.exe`。左键点击地面移动，Q / E 旋转，滚轮缩放，V 切换战术视角，Tab 打开术式工坊，空格结束回合，R 重新开始。界面使用系统中文字体，Windows 建议安装微软雅黑。
+
+靠近石门，选择「解封魔晶」以提高魔力浓度。战斗中选择「炽焰火球」「疾风推击」或「生命愈合」，设置阶数后点击「施法」。火球伤害守卫，风推拉开距离，治疗作用于自己。击败守卫后前往祭坛。
+
+`Preview.Run` 在图形模式下会把角色正面、面部和三种法术的渲染图写入 `Logs`。从本项目的 `Builds` 目录运行 `ManaFrontier.exe -frontierPreview` 可截取包含界面的 `Logs/TravelUI.png` 和 `Logs/SpellUI.png`，随后自动退出。
+
 ## Overview
 **Mana / Frontier** is a Unity `6000.7.1f1` 3D tactical encounter prototype set in the Whispering Mana Ruins—a **Japanese anime-inspired medieval European fantasy travel setting** framed from a closer eye-level perspective camera with visible sky (with a toggleable tactical orthographic view). You explore a forest pass, manage ambient mana density via a gate crystal, engage the Warden in turn-based tactical combat, and awaken the shrine altar.
 

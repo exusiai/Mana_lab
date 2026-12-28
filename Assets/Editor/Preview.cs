@@ -45,10 +45,36 @@ public static class Preview
             if (eye.orthographic || eye.WorldToViewportPoint(game.Position).y < .25f)
                 throw new System.Exception("Travel camera obscures the traveler");
             bool render = SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
-            if (render) Capture(eye,"Forest");
+            if (render)
+            {
+                Capture(eye,"Forest");
+                var travel = eye.transform.position;
+                var rotation = eye.transform.rotation;
+                foreach (var actor in new[]{"Hero","Mage"})
+                {
+                    var model = GameObject.Find(actor).transform;
+                    eye.transform.rotation = Quaternion.LookRotation(-model.forward);
+                    eye.transform.position = model.position + model.forward*2.1f + Vector3.up*.91f;
+                    Capture(eye,actor);
+                    eye.transform.position = model.position + model.forward*.60f + Vector3.up*1.59f;
+                    Capture(eye,actor+"Face");
+                }
+                eye.transform.SetPositionAndRotation(travel,rotation);
+            }
             game.ToggleView();
             if (!eye.orthographic) throw new System.Exception("Tactical view unavailable");
             if (render) Capture(eye,"Tactical");
+            if (render)
+            {
+                eye.orthographicSize = 4;
+                var spells = new[]{"Fire","Wind","Heal"};
+                for (int i=0; i<spells.Length; i++)
+                {
+                    game.PreviewSpellFx(i,.45f);
+                    Capture(eye,spells[i]);
+                }
+                eye.orthographicSize = 8;
+            }
             game.Navigate(new Vector3(1,0,-9));
             game.Advance(.2f);
             var start = eye.WorldToViewportPoint(new Vector3(0,0,-9));

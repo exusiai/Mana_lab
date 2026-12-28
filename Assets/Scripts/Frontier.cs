@@ -21,7 +21,30 @@ public partial class Frontier : MonoBehaviour
         hero = Model("Hero",goal = new Vector3(0,0,-9),"e2b15e",1.8f);
         SetupEncounter();
         Follow();
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-frontierPreview") >= 0)
+            StartCoroutine(CaptureInterface());
+#endif
     }
+
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+    System.Collections.IEnumerator CaptureInterface()
+    {
+        var folder = System.IO.Path.Combine(Application.dataPath, "..", "..", "Logs");
+        System.IO.Directory.CreateDirectory(folder);
+        yield return new WaitForSecondsRealtime(1);
+        foreach (var name in new[]{"TravelUI","SpellUI"})
+        {
+            lab = name == "SpellUI";
+            yield return new WaitForEndOfFrame();
+            var image = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0,0,Screen.width,Screen.height),0,0);
+            System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder,name+".png"),image.EncodeToPNG());
+            Destroy(image);
+        }
+        Application.Quit();
+    }
+#endif
 
     static Color Tint(string hex)
     {

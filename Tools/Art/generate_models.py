@@ -54,10 +54,13 @@ def make_palette():
         "auburn": get_mat("M_Auburn", (0.60, 0.20, 0.10), roughness=0.72, specular=0.25),
         "hair_brown": get_mat("M_HairBrown", (0.24, 0.15, 0.10), roughness=0.74, specular=0.24),
         "skin": get_mat("M_Skin", (0.96, 0.81, 0.71), roughness=0.78, specular=0.18),
+        "lip": get_mat("M_Lip", (0.88, 0.56, 0.52), roughness=0.62, specular=0.22),
         "eye_white": get_mat("M_EyeWhite", (0.97, 0.97, 0.98), roughness=0.65, specular=0.20),
         "eye_dark": get_mat("M_EyeDark", (0.07, 0.08, 0.12), roughness=0.55, specular=0.25),
         "eye_blue": get_mat("M_EyeBlue", (0.18, 0.48, 0.82), roughness=0.50, specular=0.25),
+        "eye_blue_light": get_mat("M_EyeBlueLight", (0.42, 0.76, 0.98), roughness=0.45, specular=0.28),
         "eye_emerald": get_mat("M_EyeEmerald", (0.14, 0.68, 0.48), roughness=0.50, specular=0.25),
+        "eye_emerald_light": get_mat("M_EyeEmeraldLight", (0.38, 0.90, 0.70), roughness=0.45, specular=0.28),
         "gold": get_mat("M_Gold", (0.90, 0.72, 0.22), metallic=0.75, roughness=0.38, specular=0.45),
         "steel": get_mat("M_Steel", (0.76, 0.80, 0.86), metallic=0.82, roughness=0.32, specular=0.50),
         "iron": get_mat("M_Iron", (0.17, 0.18, 0.20), metallic=0.68, roughness=0.52, specular=0.35),
@@ -168,89 +171,391 @@ def finalize_model(name, parts, target_height=None, target_width=None):
     return obj
 
 
-# --- ACTORS (facing -Y in Blender -> +Z in Unity, ~1.8m tall) ---
+# --- ACTORS (facing -Y in Blender -> +Z in Unity, 1.80m tall, ~6.7-head slim anime anatomy) ---
 
 def build_hero(P):
     parts = []
-    for sx in (-0.12, 0.12):
-        add_part(parts, cyl_fn(0.075, 0.085, 0.42, 10), P["leather_dark"], loc=(sx, 0, 0.21))
-        add_part(parts, box_fn(0.13, 0.21, 0.09), P["leather_dark"], loc=(sx, -0.04, 0.045))
-        add_part(parts, cyl_fn(0.085, 0.095, 0.38, 10), P["leather"], loc=(sx, 0, 0.58))
-    add_part(parts, cyl_fn(0.22, 0.18, 0.30, 12), P["tunic_cream"], loc=(0, 0, 0.80))
-    add_part(parts, cyl_fn(0.225, 0.225, 0.025, 12), P["gold"], loc=(0, 0, 0.66))
-    add_part(parts, cyl_fn(0.19, 0.19, 0.08, 12), P["leather"], loc=(0, 0, 0.90))
-    add_part(parts, box_fn(0.07, 0.05, 0.07), P["gold"], loc=(0, -0.18, 0.90))
-    add_part(parts, cyl_fn(0.17, 0.21, 0.44, 12), P["tunic_cream"], loc=(0, 0, 1.14))
-    # Blue traveler cloak & hood collar
-    add_part(parts, cyl_fn(0.27, 0.19, 0.20, 12), P["cloak_blue"], loc=(0, 0.01, 1.33))
-    detail.mantle(parts, P, False)
-    add_part(parts, cyl_fn(0.15, 0.17, 0.10, 12), P["cloak_blue"], loc=(0, 0.04, 1.44), rot=(-0.25, 0, 0))
-    add_part(parts, cyl_fn(0.06, 0.05, 0.48, 10), P["tunic_cream"], loc=(-0.25, -0.03, 1.10), rot=(0.15, 0.15, 0))
-    add_part(parts, cyl_fn(0.06, 0.05, 0.48, 10), P["tunic_cream"], loc=(0.25, -0.05, 1.10), rot=(0.25, -0.15, 0))
-    # Travel pack with bedroll
-    add_part(parts, box_fn(0.30, 0.20, 0.36), P["leather"], loc=(0, 0.24, 1.16))
-    add_part(parts, cyl_fn(0.07, 0.07, 0.34, 10), P["tunic_cream"], loc=(0, 0.25, 1.38), rot=(0, 1.57, 0))
-    add_part(parts, box_fn(0.12, 0.12, 0.14), P["leather_dark"], loc=(0.18, 0.20, 1.06))
-    # Sword at left hip
-    add_part(parts, cyl_fn(0.022, 0.018, 0.78, 8), P["leather_dark"], loc=(-0.22, 0.06, 0.76), rot=(1.15, 0, 0.12))
-    add_part(parts, box_fn(0.16, 0.03, 0.03), P["gold"], loc=(-0.24, -0.24, 0.93), rot=(1.15, 0, 0.12))
-    add_part(parts, cyl_fn(0.018, 0.018, 0.18, 8), P["leather"], loc=(-0.25, -0.32, 0.97), rot=(1.15, 0, 0.12))
-    add_part(parts, sphere_fn(0.13, 14, 10), P["skin"], loc=(0, 0, 1.56), smooth=True)
-    # Expressive anime eyes & brows facing -Y
-    for sx in (-0.048, 0.048):
-        add_part(parts, sphere_fn(0.026, 10, 8), P["eye_white"], loc=(sx, -0.118, 1.565), scale=(1.1, 0.5, 1.25))
-        add_part(parts, sphere_fn(0.019, 10, 8), P["eye_blue"], loc=(sx, -0.125, 1.565), scale=(1.0, 0.5, 1.2))
-        add_part(parts, sphere_fn(0.010, 8, 6), P["eye_dark"], loc=(sx, -0.129, 1.563), scale=(1.0, 0.5, 1.1))
-        add_part(parts, sphere_fn(0.005, 6, 4), P["eye_white"], loc=(sx - 0.008, -0.132, 1.576))
-        add_part(parts, box_fn(0.042, 0.012, 0.008), P["hair_brown"], loc=(sx, -0.124, 1.602))
-    # Layered anime hair & side locks
-    add_part(parts, sphere_fn(0.14, 14, 10), P["hair_brown"], loc=(0, 0.02, 1.60), scale=(1.04, 1.08, 0.92))
-    for sx, rz in ((-0.07, 0.25), (0.0, 0.0), (0.07, -0.25)):
-        add_part(parts, cyl_fn(0.042, 0.006, 0.13, 6), P["hair_brown"], loc=(sx, -0.11, 1.63), rot=(0.35, rz, 0))
-    for sx in (-0.12, 0.12):
-        add_part(parts, cyl_fn(0.032, 0.008, 0.18, 6), P["hair_brown"], loc=(sx, -0.05, 1.52), rot=(0.15, 0, 0))
 
-    detail.locks(parts, P, False)
-    for x in (-.095, .095):
-        add_part(parts, box_fn(.035,.025,.36), P["leather_dark"], loc=(x,.345,1.16))
-        add_part(parts, box_fn(.045,.032,.035), P["gold"], loc=(x,.352,1.18))
-        add_part(parts, cyl_fn(.074,.074,.027,18), P["leather_dark"], loc=(x,.25,1.38), rot=(0,1.57,0))
+    # 1. Slim Shaped Legs & Traveler Boots (hip=1.01m [56%], knee=0.56m [31%])
+    for side in (-1.0, 1.0):
+        sx = side * 0.076
+        tag = "L" if side < 0 else "R"
+        # Shaped leather trousers from hip through sculpted knee into boot top
+        leg_rings = [
+            ((sx, 0.004, 0.41), 0.047, 0.051),
+            ((sx, 0.001, 0.558), 0.048, 0.052),   # knee (31%)
+            ((sx, 0.003, 0.72), 0.058, 0.062),    # mid-thigh
+            ((sx * 0.96, 0.005, 0.88), 0.066, 0.070),
+            ((sx * 0.92, 0.006, 1.01), 0.068, 0.072),  # hip (56%)
+        ]
+        detail.loft_tube(parts, f"HeroLeg_{tag}", leg_rings, P["leather"], segs=18)
+        detail.sculpted_boot(parts, f"HeroBoot_{tag}", sx, P["leather_dark"], P["leather"])
+
+    # 2. Slim Shaped Torso & Cream Tunic (waist=1.12m, chest=1.30m, shoulders=1.385m, neck=1.44m [80%])
+    tunic_skirt_rings = [
+        ((0.0, 0.004, 0.72), 0.175, 0.132, 0.0, 0.0, 0.045, 8),   # flared pleated hem
+        ((0.0, 0.004, 0.755), 0.170, 0.128, 0.0, 0.0, 0.040, 8),  # gold trim line
+        ((0.0, 0.004, 0.88), 0.146, 0.110, 0.0, 0.0, 0.025, 8),
+        ((0.0, 0.004, 1.008), 0.132, 0.098, 0.0, 0.0, 0.012, 8),  # hip (56%)
+        ((0.0, 0.002, 1.12), 0.106, 0.080),                       # slim waist
+    ]
+    detail.loft_tube(
+        parts, "HeroTunicSkirt", tunic_skirt_rings, P["tunic_cream"], segs=28,
+        materials=[P["tunic_cream"], P["gold"]],
+        mat_fn=lambda r: 1 if r == 0 else 0,
+    )
+
+    bodice_rings = [
+        ((0.0, 0.002, 1.11), 0.105, 0.080),
+        ((0.0, 0.000, 1.21), 0.122, 0.090),
+        ((0.0, -0.003, 1.31), 0.136, 0.096),   # athletic slim anime chest
+        ((0.0, 0.000, 1.385), 0.132, 0.084),   # shoulder line
+        ((0.0, 0.004, 1.420), 0.068, 0.062),   # collarbone / neckline
+    ]
+    detail.loft_tube(parts, "HeroBodice", bodice_rings, P["tunic_cream"], segs=24)
+
+    # Sculpted leather waist belt + gold buckle + right hip pouch
+    belt_rings = [
+        ((0.0, 0.002, 1.085), 0.115, 0.088),
+        ((0.0, 0.002, 1.135), 0.113, 0.086),
+    ]
+    detail.loft_tube(parts, "HeroBelt", belt_rings, P["leather_dark"], segs=24)
+    add_part(parts, box_fn(0.052, 0.022, 0.054), P["gold"], loc=(0.0, -0.088, 1.110))
+    add_part(parts, box_fn(0.030, 0.024, 0.032), P["leather_dark"], loc=(0.0, -0.089, 1.110))
+    # Small leather hip pouch on right side
+    add_part(parts, box_fn(0.055, 0.075, 0.085), P["leather"], loc=(0.135, -0.015, 1.045), rot=(0.0, -0.10, 0.0))
+    add_part(parts, box_fn(0.058, 0.078, 0.022), P["leather_dark"], loc=(0.136, -0.015, 1.078), rot=(0.0, -0.10, 0.0))
+
+    # Slender Anime Neck (centered at 1.44m = 80%, top tucked cleanly behind jawline)
+    neck_rings = [
+        ((0.0, 0.008, 1.395), 0.052, 0.048),
+        ((0.0, 0.012, 1.440), 0.033, 0.035),
+        ((0.0, 0.016, 1.495), 0.031, 0.033),
+        ((0.0, 0.018, 1.535), 0.030, 0.032),
+    ]
+    detail.loft_tube(parts, "HeroNeck", neck_rings, P["skin"], segs=18)
+
+    # 3. Shaped Shoulders, Sleeved Arms, Leather Bracers & Sculpted Hands (shoulder span +-0.117m = 13%)
+    for side in (-1.0, 1.0):
+        tag = "L" if side < 0 else "R"
+        arm_pts = [
+            Vector((side * 0.117, 0.004, 1.375)),   # shoulder joint (13% span)
+            Vector((side * 0.156, 0.006, 1.325)),   # deltoid curve (tucked cleanly under cloak collar)
+            Vector((side * 0.194, 0.010, 1.170)),   # elbow
+            Vector((side * 0.218, -0.024, 1.020)),  # forearm
+            Vector((side * 0.224, -0.048, 0.945)),  # wrist
+        ]
+        detail.loft_path(
+            parts, f"HeroSleeve_{tag}", arm_pts[:4],
+            [(0.044, 0.044), (0.040, 0.040), (0.035, 0.035), (0.031, 0.031)],
+            P["tunic_cream"], segs=16,
+        )
+        # Leather bracer cuff on lower forearm
+        detail.loft_path(
+            parts, f"HeroBracer_{tag}", arm_pts[3:],
+            [(0.033, 0.033), (0.027, 0.027)],
+            P["leather_dark"], segs=16,
+        )
+        wrist = arm_pts[-1]
+        hand_dir = (arm_pts[-1] - arm_pts[-2]).normalized()
+        detail.sculpted_hand(parts, f"HeroHand_{tag}", wrist, hand_dir, Vector((-side, -0.25, 0.0)), P["skin"], grip=False)
+
+    # 4. Shaped Blue Traveler Cloak (solidified thickness, open front collar + gold clasp, zero clipping)
+    # Shoulder capelet collar draping cleanly OVER the shoulders & sleeves, leaving front neck open
+    collar_grid = []
+    n_rows, n_cols = 10, 30
+    for r in range(n_rows):
+        tr = r / (n_rows - 1)
+        row = []
+        for c in range(n_cols):
+            ang = ((c / (n_cols - 1)) - 0.5) * 4.95
+            rad_x = 0.078 + 0.148 * (tr ** 0.70)
+            rad_y = 0.074 + 0.090 * (tr ** 0.75)
+            fold = 0.005 * tr * math.cos(ang * 8.0)
+            x = math.sin(ang) * (rad_x + fold)
+            y = math.cos(ang) * (rad_y + fold) + 0.010
+            z = 1.448 - 0.148 * (tr ** 1.15) - 0.014 * (1.0 - math.cos(ang)) * tr
+            row.append(Vector((x, y, z)))
+        collar_grid.append(row)
+    detail.solid_drape(
+        parts, "HeroCloakCollar", collar_grid, 0.012,
+        [P["cloak_blue"], P["gold"]],
+        mat_fn=lambda r, c, nr, nc: 1 if r == nr - 2 else 0,
+    )
+    # Gold cloak clasp at front collarbone
+    add_part(parts, sphere_fn(0.018, 12, 8), P["gold"], loc=(0.0, -0.072, 1.385), scale=(1.2, 0.6, 1.0), smooth=True)
+
+    # Flowing solid back cloak (draping cleanly from shoulders down to calf, behind torso)
+    cloak_grid = []
+    c_rows, c_cols = 14, 24
+    for r in range(c_rows):
+        tr = r / (c_rows - 1)
+        row = []
+        for c in range(c_cols):
+            u = (c / (c_cols - 1)) * 2.0 - 1.0  # -1..1
+            ang = u * 1.28
+            fold = (0.008 + 0.020 * tr) * math.cos(u * math.pi * 5.0)
+            rad_x = 0.165 + 0.105 * tr
+            rad_y = 0.105 + 0.078 * tr
+            x = math.sin(ang) * (rad_x + fold)
+            y = math.cos(ang) * (rad_y + fold) + 0.014 + 0.050 * (tr ** 1.3)
+            z = 1.385 - 0.96 * tr + 0.035 * (tr * tr) * abs(u)
+            row.append(Vector((x, y, z)))
+        cloak_grid.append(row)
+    detail.solid_drape(
+        parts, "HeroCloakBack", cloak_grid, 0.011,
+        [P["cloak_blue"], P["gold"]],
+        mat_fn=lambda r, c, nr, nc: 1 if (r == nr - 2 or c == 0 or c == nc - 2) else 0,
+    )
+
+    # 5. Contoured Traveler Pack + Rolled Bedroll + Shoulder Straps (resting cleanly behind cloak)
+    pack_rings = [
+        ((0.0, 0.215, 1.02), 0.112, 0.068),
+        ((0.0, 0.222, 1.10), 0.128, 0.078),
+        ((0.0, 0.220, 1.24), 0.124, 0.075),
+        ((0.0, 0.210, 1.32), 0.108, 0.064),
+    ]
+    detail.loft_tube(parts, "HeroPack", pack_rings, P["leather"], segs=18)
+    # Bedroll strapped on top
+    add_part(parts, cyl_fn(0.052, 0.052, 0.28, 16), P["tunic_cream"], loc=(0.0, 0.215, 1.365), rot=(0.0, 1.5708, 0.0), smooth=True)
+    for sx in (-0.075, 0.075):
+        # Bedroll binding straps
+        add_part(parts, cyl_fn(0.056, 0.056, 0.022, 16), P["leather_dark"], loc=(sx, 0.215, 1.365), rot=(0.0, 1.5708, 0.0))
+        # Pack front straps & gold buckles
+        add_part(parts, box_fn(0.026, 0.018, 0.26), P["leather_dark"], loc=(sx, 0.296, 1.175))
+        add_part(parts, box_fn(0.034, 0.024, 0.028), P["gold"], loc=(sx, 0.300, 1.195))
+        # Shoulder straps curving cleanly over the cloak shoulders
+        strap_pts = detail._smooth_curve([
+            Vector((sx * 1.15, 0.165, 1.320)),
+            Vector((sx * 1.32, 0.055, 1.440)),
+            Vector((sx * 1.25, -0.072, 1.385)),
+            Vector((sx * 1.12, -0.098, 1.235)),
+            Vector((sx * 1.12, -0.085, 1.115)),
+        ], samples=12)
+        detail.loft_path(parts, f"HeroStrap_{'L' if sx < 0 else 'R'}", strap_pts,
+                         [(0.014, 0.005)] * len(strap_pts), P["leather_dark"], segs=8)
+    # Side pack pouch
+    add_part(parts, box_fn(0.070, 0.085, 0.115), P["leather_dark"], loc=(0.145, 0.210, 1.115))
+
+    # 6. Sleek Sword in Scabbard at Left Hip (routed cleanly outside left leg, hand, & cloak — zero clipping!)
+    scab_pts = [
+        Vector((-0.160, -0.105, 1.015)),
+        Vector((-0.190, 0.010, 0.800)),
+        Vector((-0.235, 0.155, 0.525)),
+    ]
+    detail.loft_path(parts, "HeroScabbard", scab_pts, [(0.021, 0.011), (0.019, 0.010), (0.012, 0.008)], P["leather_dark"], segs=10)
+    # Gold scabbard chape tip
+    tip_dir = (scab_pts[2] - scab_pts[1]).normalized()
+    detail.loft_path(parts, "HeroScabTip", [scab_pts[2] - tip_dir * 0.045, scab_pts[2]],
+                     [(0.014, 0.009), (0.009, 0.007)], P["gold"], segs=10)
+    # Crossguard, wrapped leather grip, gold pommel
+    s_dir = (scab_pts[0] - scab_pts[1]).normalized()
+    guard_pos = scab_pts[0] + s_dir * 0.012
+    add_part(parts, box_fn(0.120, 0.020, 0.022), P["gold"], loc=guard_pos, rot=(0.45, 0.0, 0.14))
+    grip_end = guard_pos + s_dir * 0.145
+    detail.loft_path(parts, "HeroSwordGrip", [guard_pos, grip_end], [(0.013, 0.011), (0.012, 0.010)], P["leather"], segs=10)
+    add_part(parts, sphere_fn(0.019, 10, 8), P["gold"], loc=grip_end + s_dir * 0.012, smooth=True)
+
+    # 7. Original Smooth Anime Head, Expressive Blue Eyes & Tousled Brown Hair
+    detail.anime_head(parts, P, head_center_z=1.622, eye_mat_key="eye_blue",
+                      eye_light_key="eye_blue_light", brow_mat_key="hair_brown", smile=1.0)
+    detail.anime_hair(parts, P, long_hair=False)
+
     return finalize_model("Hero", parts, target_height=1.80)
 
 
 def build_mage(P):
     parts = []
-    add_part(parts, cyl_fn(0.32, 0.18, 0.88, 14), P["teal"], loc=(0, 0, 0.44), smooth=True)
-    add_part(parts, cyl_fn(0.33, 0.29, 0.14, 14), P["tunic_cream"], loc=(0, 0, 0.07), smooth=True)
-    add_part(parts, cyl_fn(0.20, 0.20, 0.09, 14), P["gold"], loc=(0, 0, 0.88))
-    add_part(parts, cyl_fn(0.17, 0.21, 0.46, 12), P["teal_light"], loc=(0, 0, 1.13))
-    add_part(parts, cyl_fn(0.25, 0.15, 0.18, 12), P["teal"], loc=(0, 0, 1.34))
-    add_part(parts, box_fn(0.15, 0.22, 0.36), P["teal"], loc=(-0.24, -0.04, 1.12), rot=(0.2, 0.2, 0))
-    add_part(parts, box_fn(0.15, 0.22, 0.36), P["teal"], loc=(0.24, -0.10, 1.14), rot=(0.55, -0.2, 0))
-    add_part(parts, sphere_fn(0.13, 14, 10), P["skin"], loc=(0, 0, 1.54), smooth=True)
-    # Expressive anime eyes & brows facing -Y
-    for sx in (-0.046, 0.046):
-        add_part(parts, sphere_fn(0.027, 10, 8), P["eye_white"], loc=(sx, -0.118, 1.545), scale=(1.1, 0.5, 1.3))
-        add_part(parts, sphere_fn(0.020, 10, 8), P["eye_emerald"], loc=(sx, -0.125, 1.545), scale=(1.0, 0.5, 1.25))
-        add_part(parts, sphere_fn(0.010, 8, 6), P["eye_dark"], loc=(sx, -0.129, 1.543), scale=(1.0, 0.5, 1.1))
-        add_part(parts, sphere_fn(0.005, 6, 4), P["eye_white"], loc=(sx - 0.008, -0.132, 1.557))
-        add_part(parts, box_fn(0.042, 0.012, 0.008), P["auburn"], loc=(sx, -0.124, 1.582))
-    # Layered auburn hair, bangs & side locks
-    add_part(parts, sphere_fn(0.14, 14, 10), P["auburn"], loc=(0, 0.02, 1.58), scale=(1.04, 1.08, 0.92))
-    add_part(parts, cyl_fn(0.13, 0.05, 0.44, 10), P["auburn"], loc=(0, 0.10, 1.38), rot=(-0.25, 0, 0))
-    for sx, rz in ((-0.06, 0.2), (0.06, -0.2)):
-        add_part(parts, cyl_fn(0.040, 0.006, 0.12, 6), P["auburn"], loc=(sx, -0.11, 1.61), rot=(0.35, rz, 0))
-    for sx in (-0.12, 0.12):
-        add_part(parts, cyl_fn(0.032, 0.008, 0.22, 6), P["auburn"], loc=(sx, -0.05, 1.48), rot=(0.12, 0, 0))
-    add_part(parts, cyl_fn(0.142, 0.142, 0.03, 14), P["gold"], loc=(0, 0, 1.61))
-    sx, sy = 0.34, -0.18
-    add_part(parts, cyl_fn(0.025, 0.030, 1.72, 10), P["wood"], loc=(sx, sy, 0.86))
-    add_part(parts, cyl_fn(0.075, 0.035, 0.16, 8), P["wood"], loc=(sx, sy, 1.74))
-    add_part(parts, cyl_fn(0.09, 0.09, 0.03, 10), P["gold"], loc=(sx, sy, 1.85), rot=(1.57, 0, 0))
-    add_part(parts, sphere_fn(0.065, 10, 8), P["amber"], loc=(sx, sy, 1.85), smooth=True)
 
-    detail.locks(parts, P, True)
-    detail.mantle(parts, P, True)
+    # 1. Dainty Shoes & Ankles peeking beneath the flowing robe
+    for side in (-1.0, 1.0):
+        sx = side * 0.072
+        tag = "L" if side < 0 else "R"
+        shoe_pts = [
+            Vector((sx, 0.035, 0.032)),
+            Vector((sx, -0.025, 0.032)),
+            Vector((sx, -0.105, 0.022)),
+        ]
+        detail.loft_path(parts, f"MageShoe_{tag}", shoe_pts,
+                         [(0.030, 0.030), (0.034, 0.028), (0.022, 0.016)], P["leather_dark"], segs=12)
+
+    # 2. Flowing Pleated Teal Robe Skirt (waist=1.12m, hip=1.01m [56%], knee=0.56m [31%], cream-gold hem)
+    skirt_rings = [
+        ((0.0, 0.008, 0.040), 0.305, 0.255, 0.0, 0.0, 0.055, 10),   # cream hem bottom
+        ((0.0, 0.008, 0.135), 0.285, 0.238, 0.0, 0.0, 0.050, 10),   # gold trim band
+        ((0.0, 0.008, 0.165), 0.278, 0.232, 0.0, 0.0, 0.048, 10),   # teal robe start
+        ((0.0, 0.008, 0.360), 0.238, 0.195, 0.0, 0.0, 0.040, 10),
+        ((0.0, 0.006, 0.558), 0.200, 0.162, 0.0, 0.0, 0.032, 10),   # knee line (31%)
+        ((0.0, 0.005, 0.780), 0.168, 0.132, 0.0, 0.0, 0.022, 10),
+        ((0.0, 0.004, 1.008), 0.138, 0.105, 0.0, 0.0, 0.012, 10),   # graceful hip (56%)
+        ((0.0, 0.002, 1.120), 0.094, 0.074),                        # slim cinched waist
+    ]
+    detail.loft_tube(
+        parts, "MageRobeSkirt", skirt_rings, P["teal"], segs=36,
+        materials=[P["tunic_cream"], P["gold"], P["teal"]],
+        mat_fn=lambda r: 0 if r == 0 else (1 if r == 1 else 2),
+    )
+
+    # 3. Graceful Fitted Light-Teal Bodice & Golden Waist Sash
+    bodice_rings = [
+        ((0.0, 0.002, 1.110), 0.094, 0.074),
+        ((0.0, -0.002, 1.210), 0.114, 0.086),
+        ((0.0, -0.008, 1.295), 0.128, 0.098),   # graceful feminine anime chest contour
+        ((0.0, -0.002, 1.380), 0.122, 0.078),   # slim shoulder line
+        ((0.0, 0.004, 1.420), 0.062, 0.056),    # neckline
+    ]
+    detail.loft_tube(parts, "MageBodice", bodice_rings, P["teal_light"], segs=26)
+
+    # Golden waist sash + hanging embroidered sash tails in front
+    sash_rings = [
+        ((0.0, 0.002, 1.090), 0.105, 0.082),
+        ((0.0, 0.002, 1.148), 0.101, 0.079),
+    ]
+    detail.loft_tube(parts, "MageWaistSash", sash_rings, P["gold"], segs=26)
+    add_part(parts, sphere_fn(0.020, 12, 8), P["amber"], loc=(0.0, -0.084, 1.118), scale=(1.1, 0.55, 1.1), smooth=True)
+    for side in (-1.0, 1.0):
+        tail_pts = [
+            Vector((side * 0.024, -0.085, 1.100)),
+            Vector((side * 0.044, -0.118, 0.940)),
+            Vector((side * 0.065, -0.152, 0.760)),
+        ]
+        detail.loft_path(parts, f"MageSashTail_{'L' if side < 0 else 'R'}", tail_pts,
+                         [(0.018, 0.005), (0.022, 0.005), (0.012, 0.004)], P["gold"], segs=8)
+
+    # Slender Anime Neck (centered at 1.44m = 80%, top tucked cleanly behind jawline)
+    neck_rings = [
+        ((0.0, 0.008, 1.395), 0.048, 0.044),
+        ((0.0, 0.012, 1.440), 0.030, 0.032),
+        ((0.0, 0.016, 1.495), 0.029, 0.031),
+        ((0.0, 0.018, 1.535), 0.028, 0.030),
+    ]
+    detail.loft_tube(parts, "MageNeck", neck_rings, P["skin"], segs=18)
+
+    # 4. Sculpted Teal Shoulder Capelet & Solid Cream-Gold Embroidered Back Mantle
+    cape_grid = []
+    n_rows, n_cols = 8, 28
+    for r in range(n_rows):
+        tr = r / (n_rows - 1)
+        row = []
+        for c in range(n_cols):
+            ang = ((c / (n_cols - 1)) - 0.5) * 5.20
+            rad_x = 0.072 + 0.132 * (tr ** 0.82)
+            rad_y = 0.064 + 0.086 * (tr ** 0.85)
+            fold = 0.006 * tr * math.cos(ang * 10.0)
+            x = math.sin(ang) * (rad_x + fold)
+            y = math.cos(ang) * (rad_y + fold) + 0.008
+            z = 1.438 - 0.165 * tr - 0.015 * (1.0 - math.cos(ang)) * tr
+            row.append(Vector((x, y, z)))
+        cape_grid.append(row)
+    detail.solid_drape(
+        parts, "MageCapelet", cape_grid, 0.010,
+        [P["teal"], P["gold"]],
+        mat_fn=lambda r, c, nr, nc: 1 if r == nr - 2 else 0,
+    )
+    # Gold neckline brooch
+    add_part(parts, sphere_fn(0.016, 12, 8), P["gold"], loc=(0.0, -0.074, 1.375), scale=(1.1, 0.55, 1.2), smooth=True)
+
+    # Solid cream & gold back mantle (gracefully behind shoulders, clear of long auburn hair)
+    mantle_grid = []
+    m_rows, m_cols = 12, 22
+    for r in range(m_rows):
+        tr = r / (m_rows - 1)
+        row = []
+        for c in range(m_cols):
+            u = (c / (m_cols - 1)) * 2.0 - 1.0
+            ang = u * 1.28
+            fold = (0.007 + 0.018 * tr) * math.cos(u * math.pi * 5.0)
+            rad_x = 0.145 + 0.115 * tr
+            rad_y = 0.095 + 0.095 * tr
+            x = math.sin(ang) * (rad_x + fold)
+            y = math.cos(ang) * (rad_y + fold) + 0.015 + 0.055 * (tr ** 1.2)
+            z = 1.375 - 0.68 * tr + 0.030 * (tr * tr) * abs(u)
+            row.append(Vector((x, y, z)))
+        mantle_grid.append(row)
+    detail.solid_drape(
+        parts, "MageBackMantle", mantle_grid, 0.009,
+        [P["tunic_cream"], P["gold"]],
+        mat_fn=lambda r, c, nr, nc: 1 if (r == nr - 2 or c == 0 or c == nc - 2) else 0,
+    )
+
+    # 5. Shaped Flared Mage Sleeves & Sculpted Hands (shoulder span +-0.117m = 13%)
+    # Left arm: relaxed graceful pose
+    l_arm = [
+        Vector((-0.117, 0.002, 1.380)),
+        Vector((-0.155, 0.004, 1.335)),
+        Vector((-0.185, 0.008, 1.170)),
+        Vector((-0.205, -0.025, 1.010)),
+        Vector((-0.212, -0.050, 0.945)),
+    ]
+    detail.loft_path(
+        parts, "MageSleeve_L", l_arm[:4],
+        [(0.044, 0.044), (0.040, 0.040), (0.044, 0.044), (0.058, 0.056)],
+        P["teal"], segs=18,
+    )
+    # Gold cuff trim on left sleeve
+    detail.loft_path(parts, "MageCuff_L", [l_arm[3] + Vector((0.004, 0.008, 0.020)), l_arm[3]],
+                     [(0.060, 0.058), (0.062, 0.060)], P["gold"], segs=18)
+    # Slender wrist emerging from flared sleeve + sculpted left hand
+    detail.loft_path(parts, "MageWrist_L", [l_arm[3], l_arm[4]], [(0.024, 0.022), (0.021, 0.019)], P["skin"], segs=12)
+    detail.sculpted_hand(parts, "MageHand_L", l_arm[4], (l_arm[4] - l_arm[3]).normalized(), Vector((1.0, -0.2, 0.0)), P["skin"], grip=False)
+
+    # Right arm: gracefully raised forward to grip the amber wooden staff
+    staff_x, staff_y = 0.255, -0.155
+    r_arm = [
+        Vector((0.117, 0.002, 1.380)),
+        Vector((0.158, -0.005, 1.330)),
+        Vector((0.205, -0.032, 1.175)),
+        Vector((0.232, -0.095, 1.095)),
+        Vector((staff_x - 0.014, staff_y + 0.035, 1.075)),
+    ]
+    detail.loft_path(
+        parts, "MageSleeve_R", r_arm[:4],
+        [(0.044, 0.044), (0.040, 0.040), (0.044, 0.044), (0.058, 0.056)],
+        P["teal"], segs=18,
+    )
+    detail.loft_path(parts, "MageCuff_R", [r_arm[3] + Vector((-0.006, 0.016, 0.016)), r_arm[3]],
+                     [(0.060, 0.058), (0.062, 0.060)], P["gold"], segs=18)
+    detail.loft_path(parts, "MageWrist_R", [r_arm[3], r_arm[4]], [(0.024, 0.022), (0.021, 0.019)], P["skin"], segs=12)
+    detail.sculpted_hand(parts, "MageHand_R", r_arm[4], Vector((0.15, -0.95, -0.15)), Vector((-1.0, 0.0, 0.0)), P["skin"], grip=True)
+
+    # 6. Wooden Mage Staff with Golden Ring & Glowing Amber Orb (top at z=1.795m to match 1.80m crown!)
+    staff_pts = [
+        Vector((staff_x, staff_y, 0.010)),
+        Vector((staff_x, staff_y, 0.850)),
+        Vector((staff_x, staff_y, 1.600)),
+    ]
+    detail.loft_path(parts, "MageStaffShaft", staff_pts, [(0.018, 0.018), (0.021, 0.021), (0.024, 0.024)], P["wood"], segs=14)
+    # Sculpted wooden cradle prongs around amber orb
+    for side in (-1.0, 1.0):
+        prong = [
+            Vector((staff_x, staff_y, 1.585)),
+            Vector((staff_x + side * 0.058, staff_y, 1.675)),
+            Vector((staff_x + side * 0.062, staff_y, 1.755)),
+            Vector((staff_x + side * 0.032, staff_y, 1.792)),
+        ]
+        detail.loft_path(parts, f"MageStaffProng_{'L' if side < 0 else 'R'}", prong,
+                         [0.018, 0.014, 0.011, 0.006], P["wood"], segs=10)
+    # Gold ring halo & glowing amber mana orb
+    add_part(parts, cyl_fn(0.072, 0.072, 0.018, 20), P["gold"], loc=(staff_x, staff_y, 1.725), rot=(1.5708, 0.0, 0.0), smooth=True)
+    add_part(parts, sphere_fn(0.052, 18, 12), P["amber"], loc=(staff_x, staff_y, 1.725), smooth=True)
+
+    # 7. Original Smooth Anime Head, Expressive Emerald Eyes, Long Auburn Hair & Golden Circlet
+    detail.anime_head(parts, P, head_center_z=1.622, eye_mat_key="eye_emerald",
+                      eye_light_key="eye_emerald_light", brow_mat_key="auburn", smile=1.15)
+    detail.anime_hair(parts, P, long_hair=True)
+
+    # Sculpted golden circlet resting cleanly over the crown/forehead band (clear of bangs & eyes)
+    circ_pts = []
+    for i in range(33):
+        a = i * math.tau / 32
+        cx = math.sin(a) * 0.110
+        cy = math.cos(a) * 0.120 + 0.008
+        cz = 1.702 - 0.016 * max(0.0, -math.cos(a))
+        circ_pts.append(Vector((cx, cy, cz)))
+    detail.loft_path(parts, "MageCirclet", circ_pts, [(0.006, 0.006)] * len(circ_pts), P["gold"], segs=8, cap_start=False, cap_end=False)
+    # Delicate gold tiara accent at center forehead
+    add_part(parts, sphere_fn(0.014, 12, 8), P["gold"], loc=(0.0, -0.114, 1.690), scale=(0.85, 0.45, 1.45), smooth=True)
+
     return finalize_model("Mage", parts, target_height=1.80)
 
 
@@ -486,9 +791,27 @@ def export_fbx(obj, filepath):
     )
 
 
+def _parse_args():
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    only = None
+    fbx_dir = FBX_DIR
+    i = 0
+    while i < len(argv):
+        if argv[i] == "--only" and i + 1 < len(argv):
+            only = {s.strip() for s in argv[i + 1].split(",") if s.strip()}
+            i += 2
+        elif argv[i] == "--fbx-dir" and i + 1 < len(argv):
+            fbx_dir = os.path.abspath(argv[i + 1])
+            i += 2
+        else:
+            i += 1
+    return only, fbx_dir
+
+
 def main():
+    only_export, fbx_dir = _parse_args()
     os.makedirs(os.path.dirname(BLEND_OUT), exist_ok=True)
-    os.makedirs(FBX_DIR, exist_ok=True)
+    os.makedirs(fbx_dir, exist_ok=True)
 
     clear_scene()
     set_scene_units()
@@ -514,9 +837,11 @@ def main():
 
     models = [fn(palette) for fn in builders]
 
-    # Export each model individually at origin (0,0,0) before spacing for .blend preview
+    # Export each selected model individually at origin (0,0,0) before spacing for .blend preview
     for obj in models:
-        out_path = os.path.join(FBX_DIR, f"{obj.name}.fbx")
+        if only_export is not None and obj.name not in only_export:
+            continue
+        out_path = os.path.join(fbx_dir, f"{obj.name}.fbx")
         export_fbx(obj, out_path)
         print(f"EXPORTED: {out_path} ({len(obj.data.loop_triangles)} triangles)")
 
