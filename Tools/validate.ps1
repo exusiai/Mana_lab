@@ -63,14 +63,31 @@ Test-Check "ProjectVersion valid (ProjectSettings/ProjectVersion.txt)" {
     return $true
 }
 
-# 5. Generated models
-Test-Check "Generated models present under Assets" {
-    $assetsDir = Join-Path $projectRoot 'Assets'
-    if (-not (Test-Path -LiteralPath $assetsDir -PathType Container)) { return "Missing Assets directory" }
-    $models = @(Get-ChildItem -LiteralPath $assetsDir -Recurse -File -Include '*.fbx', '*.obj', '*.glb', '*.gltf' -ErrorAction SilentlyContinue)
-    if ($models.Count -eq 0) { return "No model files (.fbx/.obj/.glb/.gltf) found under Assets" }
-    $empty = @($models | Where-Object { $_.Length -eq 0 })
-    if ($empty.Count -gt 0) { return "Empty model file: $($empty[0].FullName)" }
+# 5. Generated models (all 12 exact nonempty FBX resources)
+Test-Check "All 12 generated FBX models present and nonempty" {
+    $modelsDir = Join-Path $projectRoot 'Assets\Resources\Models'
+    if (-not (Test-Path -LiteralPath $modelsDir -PathType Container)) { return "Missing Models directory: $modelsDir" }
+    $expectedModels = @(
+        'Altar.fbx', 'Crystal.fbx', 'Gate.fbx', 'Guardian.fbx',
+        'Hero.fbx', 'Lantern.fbx', 'Mage.fbx', 'Pillar.fbx',
+        'Tree.fbx', 'Fir.fbx', 'Cottage.fbx', 'Flowers.fbx'
+    )
+    $missing = @()
+    $empty = @()
+    foreach ($name in $expectedModels) {
+        $p = Join-Path $modelsDir $name
+        if (-not (Test-Path -LiteralPath $p -PathType Leaf)) {
+            $missing += $name
+        } elseif ((Get-Item -LiteralPath $p).Length -eq 0) {
+            $empty += $name
+        }
+    }
+    if ($missing.Count -gt 0 -or $empty.Count -gt 0) {
+        $parts = @()
+        if ($missing.Count -gt 0) { $parts += "Missing: $($missing -join ', ')" }
+        if ($empty.Count -gt 0) { $parts += "Empty: $($empty -join ', ')" }
+        return ($parts -join '; ')
+    }
     return $true
 }
 

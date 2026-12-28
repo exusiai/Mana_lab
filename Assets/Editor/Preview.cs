@@ -42,9 +42,17 @@ public static class Preview
             var eye = Object.FindAnyObjectByType<Camera>();
             if (!game || !eye) return;
             EditorApplication.update -= Check;
+            if (eye.orthographic || eye.WorldToViewportPoint(game.Position).y < .25f)
+                throw new System.Exception("Travel camera obscures the traveler");
+            bool render = SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
+            if (render) Capture(eye,"Forest");
+            game.ToggleView();
+            if (!eye.orthographic) throw new System.Exception("Tactical view unavailable");
+            if (render) Capture(eye,"Tactical");
             game.Navigate(new Vector3(1,0,-9));
             game.Advance(.2f);
-            if (Vector3.Distance(eye.transform.position + eye.transform.forward*32,new Vector3(0,0,-9)) > .01f
+            var start = eye.WorldToViewportPoint(new Vector3(0,0,-9));
+            if (Mathf.Abs(start.x-.5f) > .01f || Mathf.Abs(start.y-.38f) > .01f
                 || Vector3.Distance(game.Position,new Vector3(1,0,-9)) > .01f)
                 throw new System.Exception("Movement or camera check failed");
             game.CheckJourney();
@@ -55,6 +63,29 @@ public static class Preview
         {
             Debug.LogException(error);
             EditorApplication.Exit(1);
+        }
+
+        static void Capture(Camera eye, string name)
+        {
+            var target = RenderTexture.GetTemporary(1280,720,24);
+            var previous = RenderTexture.active;
+            var image = new Texture2D(target.width,target.height,TextureFormat.RGB24,false);
+            try
+            {
+                eye.targetTexture = target;
+                eye.Render();
+                RenderTexture.active = target;
+                image.ReadPixels(new Rect(0,0,target.width,target.height),0,0);
+                System.IO.Directory.CreateDirectory("Logs");
+                System.IO.File.WriteAllBytes($"Logs/{name}.png",image.EncodeToPNG());
+            }
+            finally
+            {
+                eye.targetTexture = null;
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(target);
+                Object.Destroy(image);
+            }
         }
     }
 }

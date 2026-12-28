@@ -1,10 +1,14 @@
 import math
 import os
+import sys
 import bpy
 import bmesh
 from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.dont_write_bytecode = True
+import detail
 BLEND_OUT = os.path.join(HERE, "ManaLab_Models.blend")
 FBX_DIR = os.path.abspath(os.path.join(HERE, "..", "..", "Assets", "Resources", "Models"))
 
@@ -19,7 +23,7 @@ def set_scene_units():
     scene.unit_settings.scale_length = 1.0
 
 
-def get_mat(name, color, metallic=0.0, roughness=0.55, emission=None, emission_strength=0.0):
+def get_mat(name, color, metallic=0.0, roughness=0.85, specular=0.2, emission=None, emission_strength=0.0):
     if name in bpy.data.materials:
         return bpy.data.materials[name]
     mat = bpy.data.materials.new(name=name)
@@ -29,6 +33,8 @@ def get_mat(name, color, metallic=0.0, roughness=0.55, emission=None, emission_s
         bsdf.inputs["Base Color"].default_value = (*color, 1.0)
         bsdf.inputs["Metallic"].default_value = metallic
         bsdf.inputs["Roughness"].default_value = roughness
+        if "Specular IOR Level" in bsdf.inputs:
+            bsdf.inputs["Specular IOR Level"].default_value = specular
         if emission and "Emission Color" in bsdf.inputs:
             bsdf.inputs["Emission Color"].default_value = (*emission, 1.0)
         if emission_strength and "Emission Strength" in bsdf.inputs:
@@ -39,27 +45,42 @@ def get_mat(name, color, metallic=0.0, roughness=0.55, emission=None, emission_s
 
 def make_palette():
     return {
-        "crimson": get_mat("M_Crimson", (0.78, 0.12, 0.16), roughness=0.48),
-        "vermilion": get_mat("M_Vermilion", (0.85, 0.16, 0.12), roughness=0.45),
-        "navy": get_mat("M_Navy", (0.10, 0.14, 0.24), roughness=0.55),
-        "sapphire": get_mat("M_Sapphire", (0.11, 0.30, 0.65), roughness=0.45),
-        "white": get_mat("M_White", (0.92, 0.93, 0.96), roughness=0.50),
-        "gold": get_mat("M_Gold", (0.94, 0.75, 0.20), metallic=0.85, roughness=0.28),
-        "steel": get_mat("M_Steel", (0.82, 0.86, 0.92), metallic=0.90, roughness=0.22),
-        "obsidian": get_mat("M_Obsidian", (0.14, 0.16, 0.21), metallic=0.25, roughness=0.45),
-        "stone": get_mat("M_Stone", (0.30, 0.33, 0.40), roughness=0.78),
-        "stone_light": get_mat("M_StoneLight", (0.45, 0.48, 0.55), roughness=0.72),
-        "skin": get_mat("M_Skin", (0.95, 0.78, 0.68), roughness=0.60),
-        "hair_dark": get_mat("M_HairDark", (0.09, 0.09, 0.13), roughness=0.50),
-        "hair_silver": get_mat("M_HairSilver", (0.86, 0.90, 0.96), roughness=0.42),
-        "wood": get_mat("M_Wood", (0.28, 0.16, 0.10), roughness=0.72),
-        "sakura": get_mat("M_Sakura", (0.98, 0.42, 0.62), roughness=0.58),
-        "sakura_deep": get_mat("M_SakuraDeep", (0.88, 0.22, 0.48), roughness=0.55),
-        "sakura_pale": get_mat("M_SakuraPale", (1.00, 0.70, 0.82), roughness=0.60),
-        "mana": get_mat("M_Mana", (0.05, 0.88, 1.00), roughness=0.15, emission=(0.05, 0.88, 1.00), emission_strength=2.2),
-        "violet": get_mat("M_Violet", (0.50, 0.22, 0.95), roughness=0.18, emission=(0.50, 0.22, 0.95), emission_strength=1.5),
-        "jade": get_mat("M_Jade", (0.08, 0.78, 0.52), roughness=0.25, emission=(0.08, 0.78, 0.52), emission_strength=1.4),
-        "amber": get_mat("M_Amber", (1.00, 0.68, 0.08), roughness=0.20, emission=(1.00, 0.68, 0.08), emission_strength=2.5),
+        "cloak_blue": get_mat("M_CloakBlue", (0.18, 0.36, 0.64), roughness=0.88, specular=0.15),
+        "tunic_cream": get_mat("M_TunicCream", (0.91, 0.87, 0.76), roughness=0.90, specular=0.12),
+        "leather": get_mat("M_Leather", (0.46, 0.20, 0.12), roughness=0.82, specular=0.22),
+        "leather_dark": get_mat("M_LeatherDark", (0.24, 0.12, 0.08), roughness=0.84, specular=0.20),
+        "teal": get_mat("M_Teal", (0.11, 0.48, 0.48), roughness=0.88, specular=0.15),
+        "teal_light": get_mat("M_TealLight", (0.24, 0.65, 0.62), roughness=0.86, specular=0.15),
+        "auburn": get_mat("M_Auburn", (0.60, 0.20, 0.10), roughness=0.72, specular=0.25),
+        "hair_brown": get_mat("M_HairBrown", (0.24, 0.15, 0.10), roughness=0.74, specular=0.24),
+        "skin": get_mat("M_Skin", (0.96, 0.81, 0.71), roughness=0.78, specular=0.18),
+        "eye_white": get_mat("M_EyeWhite", (0.97, 0.97, 0.98), roughness=0.65, specular=0.20),
+        "eye_dark": get_mat("M_EyeDark", (0.07, 0.08, 0.12), roughness=0.55, specular=0.25),
+        "eye_blue": get_mat("M_EyeBlue", (0.18, 0.48, 0.82), roughness=0.50, specular=0.25),
+        "eye_emerald": get_mat("M_EyeEmerald", (0.14, 0.68, 0.48), roughness=0.50, specular=0.25),
+        "gold": get_mat("M_Gold", (0.90, 0.72, 0.22), metallic=0.75, roughness=0.38, specular=0.45),
+        "steel": get_mat("M_Steel", (0.76, 0.80, 0.86), metallic=0.82, roughness=0.32, specular=0.50),
+        "iron": get_mat("M_Iron", (0.17, 0.18, 0.20), metallic=0.68, roughness=0.52, specular=0.35),
+        "limestone": get_mat("M_Limestone", (0.70, 0.67, 0.59), roughness=0.92, specular=0.10),
+        "limestone_dark": get_mat("M_LimestoneDark", (0.48, 0.46, 0.41), roughness=0.94, specular=0.10),
+        "moss": get_mat("M_Moss", (0.24, 0.48, 0.20), roughness=0.92, specular=0.08),
+        "ivy": get_mat("M_Ivy", (0.14, 0.40, 0.16), roughness=0.86, specular=0.12),
+        "plaster": get_mat("M_Plaster", (0.92, 0.88, 0.78), roughness=0.92, specular=0.10),
+        "timber": get_mat("M_Timber", (0.22, 0.13, 0.08), roughness=0.88, specular=0.12),
+        "shingle_red": get_mat("M_ShingleRed", (0.68, 0.22, 0.16), roughness=0.88, specular=0.12),
+        "wood": get_mat("M_Wood", (0.36, 0.25, 0.16), roughness=0.90, specular=0.10),
+        "leaf_green": get_mat("M_LeafGreen", (0.20, 0.56, 0.20), roughness=0.88, specular=0.10),
+        "leaf_sun": get_mat("M_LeafSun", (0.45, 0.78, 0.22), roughness=0.86, specular=0.12),
+        "leaf_deep": get_mat("M_LeafDeep", (0.09, 0.34, 0.15), roughness=0.90, specular=0.08),
+        "fir_green": get_mat("M_FirGreen", (0.08, 0.28, 0.15), roughness=0.90, specular=0.08),
+        "fir_mid": get_mat("M_FirMid", (0.12, 0.36, 0.18), roughness=0.88, specular=0.10),
+        "flower_yellow": get_mat("M_FlowerYellow", (0.98, 0.82, 0.18), roughness=0.80, specular=0.12),
+        "flower_blue": get_mat("M_FlowerBlue", (0.30, 0.62, 0.96), roughness=0.80, specular=0.12),
+        "flower_pink": get_mat("M_FlowerPink", (0.96, 0.52, 0.68), roughness=0.80, specular=0.12),
+        "flower_white": get_mat("M_FlowerWhite", (0.96, 0.95, 0.92), roughness=0.80, specular=0.12),
+        "amber": get_mat("M_Amber", (1.00, 0.68, 0.12), roughness=0.35, specular=0.30, emission=(1.00, 0.68, 0.12), emission_strength=2.2),
+        "mana": get_mat("M_Mana", (0.12, 0.85, 0.92), roughness=0.25, specular=0.35, emission=(0.12, 0.85, 0.92), emission_strength=1.8),
+        "violet": get_mat("M_Violet", (0.52, 0.32, 0.92), roughness=0.28, specular=0.35, emission=(0.52, 0.32, 0.92), emission_strength=1.3),
     }
 
 
@@ -151,103 +172,104 @@ def finalize_model(name, parts, target_height=None, target_width=None):
 
 def build_hero(P):
     parts = []
-    # Boots & legs
-    for sx in (-0.13, 0.13):
-        add_part(parts, cyl_fn(0.08, 0.09, 0.42, 10), P["navy"], loc=(sx, 0, 0.21))
-        add_part(parts, box_fn(0.14, 0.22, 0.10), P["obsidian"], loc=(sx, -0.04, 0.05))
-        add_part(parts, cyl_fn(0.09, 0.10, 0.36, 10), P["crimson"], loc=(sx, 0, 0.58))
-    # Hakama waist & tassets
-    add_part(parts, cyl_fn(0.24, 0.19, 0.28, 12), P["navy"], loc=(0, 0, 0.78))
-    add_part(parts, cyl_fn(0.20, 0.20, 0.09, 12), P["gold"], loc=(0, 0, 0.90))
-    # Torso & chest armor
-    add_part(parts, cyl_fn(0.18, 0.23, 0.46, 12), P["crimson"], loc=(0, 0, 1.14))
-    add_part(parts, box_fn(0.32, 0.24, 0.30), P["obsidian"], loc=(0, -0.02, 1.19))
-    add_part(parts, box_fn(0.14, 0.26, 0.18), P["gold"], loc=(0, -0.02, 1.22))
-    # Pauldrons (sode)
-    for sx, rz in ((-0.28, 0.25), (0.28, -0.25)):
-        add_part(parts, box_fn(0.18, 0.22, 0.16), P["crimson"], loc=(sx, 0, 1.36), rot=(0, rz, 0))
-        add_part(parts, box_fn(0.19, 0.23, 0.05), P["gold"], loc=(sx, 0, 1.41), rot=(0, rz, 0))
-    # Arms
-    add_part(parts, cyl_fn(0.065, 0.055, 0.48, 10), P["navy"], loc=(-0.27, -0.04, 1.08), rot=(0.2, 0.15, 0))
-    add_part(parts, cyl_fn(0.065, 0.055, 0.48, 10), P["navy"], loc=(0.27, -0.10, 1.12), rot=(0.75, -0.15, 0))
-    # Head, headband & topknot
-    add_part(parts, sphere_fn(0.135, 14, 10), P["skin"], loc=(0, 0, 1.56), smooth=True)
-    add_part(parts, sphere_fn(0.142, 14, 10), P["hair_dark"], loc=(0, 0.02, 1.60), scale=(1, 1, 0.85))
-    add_part(parts, cyl_fn(0.146, 0.146, 0.045, 14), P["crimson"], loc=(0, 0, 1.61))
-    add_part(parts, cyl_fn(0.045, 0.03, 0.14, 8), P["hair_dark"], loc=(0, 0.07, 1.73), rot=(-0.4, 0, 0))
-    # Headband tails
-    add_part(parts, box_fn(0.04, 0.28, 0.02), P["crimson"], loc=(0.05, 0.20, 1.55), rot=(-0.5, 0, -0.2))
-    # Katana in right hand (facing forward-up along -Y/+Z)
-    add_part(parts, cyl_fn(0.022, 0.022, 0.26, 8), P["crimson"], loc=(0.30, -0.26, 1.02), rot=(1.05, 0, 0))
-    add_part(parts, cyl_fn(0.055, 0.055, 0.02, 12), P["gold"], loc=(0.30, -0.37, 1.09), rot=(1.05, 0, 0))
-    add_part(parts, box_fn(0.018, 0.045, 0.88), P["steel"], loc=(0.30, -0.76, 1.32), rot=(1.05, 0, 0))
-    # Scabbard (saya) on left hip
-    add_part(parts, cyl_fn(0.026, 0.020, 0.85, 8), P["obsidian"], loc=(-0.22, 0.08, 0.82), rot=(1.15, 0, 0.15))
+    for sx in (-0.12, 0.12):
+        add_part(parts, cyl_fn(0.075, 0.085, 0.42, 10), P["leather_dark"], loc=(sx, 0, 0.21))
+        add_part(parts, box_fn(0.13, 0.21, 0.09), P["leather_dark"], loc=(sx, -0.04, 0.045))
+        add_part(parts, cyl_fn(0.085, 0.095, 0.38, 10), P["leather"], loc=(sx, 0, 0.58))
+    add_part(parts, cyl_fn(0.22, 0.18, 0.30, 12), P["tunic_cream"], loc=(0, 0, 0.80))
+    add_part(parts, cyl_fn(0.225, 0.225, 0.025, 12), P["gold"], loc=(0, 0, 0.66))
+    add_part(parts, cyl_fn(0.19, 0.19, 0.08, 12), P["leather"], loc=(0, 0, 0.90))
+    add_part(parts, box_fn(0.07, 0.05, 0.07), P["gold"], loc=(0, -0.18, 0.90))
+    add_part(parts, cyl_fn(0.17, 0.21, 0.44, 12), P["tunic_cream"], loc=(0, 0, 1.14))
+    # Blue traveler cloak & hood collar
+    add_part(parts, cyl_fn(0.27, 0.19, 0.20, 12), P["cloak_blue"], loc=(0, 0.01, 1.33))
+    detail.mantle(parts, P, False)
+    add_part(parts, cyl_fn(0.15, 0.17, 0.10, 12), P["cloak_blue"], loc=(0, 0.04, 1.44), rot=(-0.25, 0, 0))
+    add_part(parts, cyl_fn(0.06, 0.05, 0.48, 10), P["tunic_cream"], loc=(-0.25, -0.03, 1.10), rot=(0.15, 0.15, 0))
+    add_part(parts, cyl_fn(0.06, 0.05, 0.48, 10), P["tunic_cream"], loc=(0.25, -0.05, 1.10), rot=(0.25, -0.15, 0))
+    # Travel pack with bedroll
+    add_part(parts, box_fn(0.30, 0.20, 0.36), P["leather"], loc=(0, 0.24, 1.16))
+    add_part(parts, cyl_fn(0.07, 0.07, 0.34, 10), P["tunic_cream"], loc=(0, 0.25, 1.38), rot=(0, 1.57, 0))
+    add_part(parts, box_fn(0.12, 0.12, 0.14), P["leather_dark"], loc=(0.18, 0.20, 1.06))
+    # Sword at left hip
+    add_part(parts, cyl_fn(0.022, 0.018, 0.78, 8), P["leather_dark"], loc=(-0.22, 0.06, 0.76), rot=(1.15, 0, 0.12))
+    add_part(parts, box_fn(0.16, 0.03, 0.03), P["gold"], loc=(-0.24, -0.24, 0.93), rot=(1.15, 0, 0.12))
+    add_part(parts, cyl_fn(0.018, 0.018, 0.18, 8), P["leather"], loc=(-0.25, -0.32, 0.97), rot=(1.15, 0, 0.12))
+    add_part(parts, sphere_fn(0.13, 14, 10), P["skin"], loc=(0, 0, 1.56), smooth=True)
+    # Expressive anime eyes & brows facing -Y
+    for sx in (-0.048, 0.048):
+        add_part(parts, sphere_fn(0.026, 10, 8), P["eye_white"], loc=(sx, -0.118, 1.565), scale=(1.1, 0.5, 1.25))
+        add_part(parts, sphere_fn(0.019, 10, 8), P["eye_blue"], loc=(sx, -0.125, 1.565), scale=(1.0, 0.5, 1.2))
+        add_part(parts, sphere_fn(0.010, 8, 6), P["eye_dark"], loc=(sx, -0.129, 1.563), scale=(1.0, 0.5, 1.1))
+        add_part(parts, sphere_fn(0.005, 6, 4), P["eye_white"], loc=(sx - 0.008, -0.132, 1.576))
+        add_part(parts, box_fn(0.042, 0.012, 0.008), P["hair_brown"], loc=(sx, -0.124, 1.602))
+    # Layered anime hair & side locks
+    add_part(parts, sphere_fn(0.14, 14, 10), P["hair_brown"], loc=(0, 0.02, 1.60), scale=(1.04, 1.08, 0.92))
+    for sx, rz in ((-0.07, 0.25), (0.0, 0.0), (0.07, -0.25)):
+        add_part(parts, cyl_fn(0.042, 0.006, 0.13, 6), P["hair_brown"], loc=(sx, -0.11, 1.63), rot=(0.35, rz, 0))
+    for sx in (-0.12, 0.12):
+        add_part(parts, cyl_fn(0.032, 0.008, 0.18, 6), P["hair_brown"], loc=(sx, -0.05, 1.52), rot=(0.15, 0, 0))
 
+    detail.locks(parts, P, False)
+    for x in (-.095, .095):
+        add_part(parts, box_fn(.035,.025,.36), P["leather_dark"], loc=(x,.345,1.16))
+        add_part(parts, box_fn(.045,.032,.035), P["gold"], loc=(x,.352,1.18))
+        add_part(parts, cyl_fn(.074,.074,.027,18), P["leather_dark"], loc=(x,.25,1.38), rot=(0,1.57,0))
     return finalize_model("Hero", parts, target_height=1.80)
 
 
 def build_mage(P):
     parts = []
-    # Flowing layered robe skirt
-    add_part(parts, cyl_fn(0.32, 0.18, 0.88, 14), P["sapphire"], loc=(0, 0, 0.44), smooth=True)
-    add_part(parts, cyl_fn(0.33, 0.29, 0.14, 14), P["white"], loc=(0, 0, 0.07), smooth=True)
-    add_part(parts, cyl_fn(0.20, 0.20, 0.10, 14), P["gold"], loc=(0, 0, 0.88))
-    # Upper robe & mantle
-    add_part(parts, cyl_fn(0.17, 0.21, 0.46, 12), P["white"], loc=(0, 0, 1.13))
-    add_part(parts, cyl_fn(0.25, 0.15, 0.18, 12), P["sapphire"], loc=(0, 0, 1.34))
-    # Wide sleeves
-    add_part(parts, box_fn(0.16, 0.24, 0.38), P["sapphire"], loc=(-0.24, -0.05, 1.12), rot=(0.25, 0.2, 0))
-    add_part(parts, box_fn(0.16, 0.24, 0.38), P["sapphire"], loc=(0.24, -0.10, 1.15), rot=(0.55, -0.2, 0))
-    # Head & pointed Elf ears
+    add_part(parts, cyl_fn(0.32, 0.18, 0.88, 14), P["teal"], loc=(0, 0, 0.44), smooth=True)
+    add_part(parts, cyl_fn(0.33, 0.29, 0.14, 14), P["tunic_cream"], loc=(0, 0, 0.07), smooth=True)
+    add_part(parts, cyl_fn(0.20, 0.20, 0.09, 14), P["gold"], loc=(0, 0, 0.88))
+    add_part(parts, cyl_fn(0.17, 0.21, 0.46, 12), P["teal_light"], loc=(0, 0, 1.13))
+    add_part(parts, cyl_fn(0.25, 0.15, 0.18, 12), P["teal"], loc=(0, 0, 1.34))
+    add_part(parts, box_fn(0.15, 0.22, 0.36), P["teal"], loc=(-0.24, -0.04, 1.12), rot=(0.2, 0.2, 0))
+    add_part(parts, box_fn(0.15, 0.22, 0.36), P["teal"], loc=(0.24, -0.10, 1.14), rot=(0.55, -0.2, 0))
     add_part(parts, sphere_fn(0.13, 14, 10), P["skin"], loc=(0, 0, 1.54), smooth=True)
-    add_part(parts, sphere_fn(0.138, 14, 10), P["hair_silver"], loc=(0, 0.02, 1.58), scale=(1, 1.05, 0.9))
-    add_part(parts, cyl_fn(0.13, 0.06, 0.38, 10), P["hair_silver"], loc=(0, 0.10, 1.40), rot=(-0.25, 0, 0))
-    # Elf ears
-    for sx, rz in ((-0.16, 1.15), (0.16, -1.15)):
-        add_part(parts, cyl_fn(0.032, 0.004, 0.18, 6), P["skin"], loc=(sx, -0.01, 1.55), rot=(0, rz, 0))
-    # Ornate circlet + mana gem
+    # Expressive anime eyes & brows facing -Y
+    for sx in (-0.046, 0.046):
+        add_part(parts, sphere_fn(0.027, 10, 8), P["eye_white"], loc=(sx, -0.118, 1.545), scale=(1.1, 0.5, 1.3))
+        add_part(parts, sphere_fn(0.020, 10, 8), P["eye_emerald"], loc=(sx, -0.125, 1.545), scale=(1.0, 0.5, 1.25))
+        add_part(parts, sphere_fn(0.010, 8, 6), P["eye_dark"], loc=(sx, -0.129, 1.543), scale=(1.0, 0.5, 1.1))
+        add_part(parts, sphere_fn(0.005, 6, 4), P["eye_white"], loc=(sx - 0.008, -0.132, 1.557))
+        add_part(parts, box_fn(0.042, 0.012, 0.008), P["auburn"], loc=(sx, -0.124, 1.582))
+    # Layered auburn hair, bangs & side locks
+    add_part(parts, sphere_fn(0.14, 14, 10), P["auburn"], loc=(0, 0.02, 1.58), scale=(1.04, 1.08, 0.92))
+    add_part(parts, cyl_fn(0.13, 0.05, 0.44, 10), P["auburn"], loc=(0, 0.10, 1.38), rot=(-0.25, 0, 0))
+    for sx, rz in ((-0.06, 0.2), (0.06, -0.2)):
+        add_part(parts, cyl_fn(0.040, 0.006, 0.12, 6), P["auburn"], loc=(sx, -0.11, 1.61), rot=(0.35, rz, 0))
+    for sx in (-0.12, 0.12):
+        add_part(parts, cyl_fn(0.032, 0.008, 0.22, 6), P["auburn"], loc=(sx, -0.05, 1.48), rot=(0.12, 0, 0))
     add_part(parts, cyl_fn(0.142, 0.142, 0.03, 14), P["gold"], loc=(0, 0, 1.61))
-    add_part(parts, sphere_fn(0.03, 8, 6), P["mana"], loc=(0, -0.145, 1.62))
-    # Elf Mage Staff in right hand
     sx, sy = 0.34, -0.18
-    add_part(parts, cyl_fn(0.024, 0.028, 1.72, 10), P["wood"], loc=(sx, sy, 0.86))
-    add_part(parts, cyl_fn(0.08, 0.03, 0.14, 10), P["gold"], loc=(sx, sy, 1.74))
-    # Crescent/ring finial & glowing mana orb
-    add_part(parts, cyl_fn(0.11, 0.11, 0.03, 12), P["gold"], loc=(sx, sy, 1.88), rot=(1.57, 0, 0))
-    add_part(parts, sphere_fn(0.075, 12, 8), P["mana"], loc=(sx, sy, 1.88), smooth=True)
+    add_part(parts, cyl_fn(0.025, 0.030, 1.72, 10), P["wood"], loc=(sx, sy, 0.86))
+    add_part(parts, cyl_fn(0.075, 0.035, 0.16, 8), P["wood"], loc=(sx, sy, 1.74))
+    add_part(parts, cyl_fn(0.09, 0.09, 0.03, 10), P["gold"], loc=(sx, sy, 1.85), rot=(1.57, 0, 0))
+    add_part(parts, sphere_fn(0.065, 10, 8), P["amber"], loc=(sx, sy, 1.85), smooth=True)
 
+    detail.locks(parts, P, True)
+    detail.mantle(parts, P, True)
     return finalize_model("Mage", parts, target_height=1.80)
 
 
 def build_guardian(P):
     parts = []
-    # Heavy armored legs
-    for sx in (-0.16, 0.16):
-        add_part(parts, box_fn(0.17, 0.25, 0.12), P["obsidian"], loc=(sx, -0.03, 0.06))
-        add_part(parts, cyl_fn(0.11, 0.12, 0.68, 10), P["obsidian"], loc=(sx, 0, 0.40))
-        add_part(parts, box_fn(0.14, 0.14, 0.12), P["gold"], loc=(sx, -0.06, 0.44))
-    # Armored skirt & belt
-    add_part(parts, cyl_fn(0.30, 0.25, 0.30, 10), P["vermilion"], loc=(0, 0, 0.78))
-    add_part(parts, cyl_fn(0.26, 0.26, 0.09, 10), P["gold"], loc=(0, 0, 0.92))
-    # Broad chestplate + jade spirit core
-    add_part(parts, box_fn(0.46, 0.32, 0.48), P["obsidian"], loc=(0, 0, 1.18))
-    add_part(parts, box_fn(0.36, 0.34, 0.32), P["vermilion"], loc=(0, -0.01, 1.20))
-    add_part(parts, sphere_fn(0.075, 10, 8), P["jade"], loc=(0, -0.18, 1.22))
-    # Massive layered shoulder armor (o-sode)
-    for sx, rz in ((-0.36, 0.22), (0.36, -0.22)):
-        add_part(parts, box_fn(0.24, 0.30, 0.26), P["vermilion"], loc=(sx, 0, 1.36), rot=(0, rz, 0))
-        add_part(parts, box_fn(0.26, 0.32, 0.06), P["gold"], loc=(sx, 0, 1.44), rot=(0, rz, 0))
-    # Heavy gauntlets
-    for sx in (-0.36, 0.36):
-        add_part(parts, cyl_fn(0.09, 0.08, 0.50, 10), P["obsidian"], loc=(sx, -0.06, 1.04), rot=(0.35, 0, 0))
-        add_part(parts, box_fn(0.14, 0.14, 0.16), P["gold"], loc=(sx, -0.14, 0.84))
-    # Kabuto helmet & crescent horns (kuwagata)
-    add_part(parts, sphere_fn(0.14, 12, 10), P["obsidian"], loc=(0, 0, 1.56))
-    add_part(parts, cyl_fn(0.21, 0.15, 0.14, 12), P["obsidian"], loc=(0, 0.02, 1.63))
-    add_part(parts, box_fn(0.22, 0.05, 0.10), P["gold"], loc=(0, -0.13, 1.54))
-    for sx, rz in ((-0.13, -0.45), (0.13, 0.45)):
-        add_part(parts, box_fn(0.03, 0.03, 0.24), P["gold"], loc=(sx, -0.13, 1.74), rot=(0.2, rz, 0))
+    for sx in (-0.18, 0.18):
+        add_part(parts, box_fn(0.22, 0.28, 0.18), P["limestone_dark"], loc=(sx, -0.02, 0.09))
+        add_part(parts, box_fn(0.20, 0.22, 0.56), P["limestone"], loc=(sx, 0, 0.46))
+    add_part(parts, box_fn(0.44, 0.32, 0.22), P["limestone_dark"], loc=(0, 0, 0.82))
+    add_part(parts, box_fn(0.62, 0.42, 0.54), P["limestone"], loc=(0, 0, 1.18))
+    add_part(parts, box_fn(0.32, 0.18, 0.10), P["moss"], loc=(-0.15, 0.05, 1.46))
+    add_part(parts, sphere_fn(0.09, 10, 8), P["amber"], loc=(0, -0.21, 1.20))
+    for sx, rz in ((-0.44, 0.15), (0.44, -0.15)):
+        add_part(parts, box_fn(0.28, 0.34, 0.28), P["limestone"], loc=(sx, 0, 1.38), rot=(0, rz, 0))
+        add_part(parts, box_fn(0.24, 0.28, 0.08), P["moss"], loc=(sx, 0, 1.52), rot=(0, rz, 0))
+        add_part(parts, box_fn(0.20, 0.22, 0.56), P["limestone_dark"], loc=(sx * 1.04, -0.04, 0.98))
+    add_part(parts, box_fn(0.28, 0.26, 0.30), P["limestone"], loc=(0, -0.02, 1.60))
+    for sx in (-0.06, 0.06):
+        add_part(parts, sphere_fn(0.03, 8, 6), P["amber"], loc=(sx, -0.15, 1.62))
 
     return finalize_model("Guardian", parts, target_height=1.82)
 
@@ -256,89 +278,80 @@ def build_guardian(P):
 
 def build_tree(P):
     parts = []
-    # Flared roots & gnarled trunk (~5m total)
     for ang in (0.0, 1.5, 3.1, 4.7):
         add_part(parts, cyl_fn(0.22, 0.08, 0.9, 8), P["wood"],
-                 loc=(math.cos(ang) * 0.42, math.sin(ang) * 0.42, 0.28),
+                 loc=(math.cos(ang) * 0.40, math.sin(ang) * 0.40, 0.28),
                  rot=(math.sin(ang) * 0.8, -math.cos(ang) * 0.8, 0))
-    add_part(parts, cyl_fn(0.42, 0.28, 1.6, 10), P["wood"], loc=(0, 0, 0.8), rot=(0.06, -0.08, 0))
-    add_part(parts, cyl_fn(0.28, 0.18, 1.5, 10), P["wood"], loc=(0.18, -0.05, 2.2), rot=(-0.10, 0.22, 0))
-    # Main branches
-    branches = [
-        ((-0.55, -0.25, 3.1), (0.3, 0.75, 0.2), 1.6, 0.14),
-        ((0.70, 0.20, 3.3), (-0.25, -0.75, -0.2), 1.7, 0.14),
-        ((0.05, 0.60, 3.4), (-0.7, 0.1, 0), 1.4, 0.12),
-        ((0.10, -0.40, 3.6), (0.5, 0.15, 0), 1.3, 0.11),
-    ]
-    for loc, rot, length, r in branches:
-        add_part(parts, cyl_fn(r, r * 0.5, length, 8), P["wood"], loc=loc, rot=rot)
-    # Stylized sakura blossom clusters
+    add_part(parts, cyl_fn(0.42, 0.28, 1.6, 10), P["wood"], loc=(0, 0, 0.8), rot=(0.05, -0.06, 0))
+    add_part(parts, cyl_fn(0.28, 0.18, 1.5, 10), P["wood"], loc=(0.14, -0.04, 2.2), rot=(-0.08, 0.18, 0))
+    for i in range(9):
+        angle = i*math.tau/9
+        start = Vector((.14, -.04, 1.85+i*.1))
+        end = Vector((1.39*math.cos(angle), 1.15*math.sin(angle), 3.94))
+        fork = start.lerp(end,.54) - Vector((0,0,.24))
+        for a,b,r in ((start,fork,.15),(fork,end,.095)):
+            axis = b-a
+            add_part(parts, cyl_fn(r,r*.6,axis.length+.08,12), P["wood"],
+                     loc=(a+b)*.5, rot=axis.to_track_quat('Z','Y').to_euler())
     clusters = [
-        (0.0, 0.0, 4.35, 1.35, 1.25, 0.75, P["sakura"]),
-        (-1.15, -0.45, 3.80, 0.95, 0.90, 0.60, P["sakura_deep"]),
-        (1.25, 0.35, 3.95, 1.00, 0.95, 0.62, P["sakura"]),
-        (0.15, 1.05, 4.00, 0.90, 0.85, 0.58, P["sakura_pale"]),
-        (0.20, -0.95, 4.10, 0.85, 0.85, 0.55, P["sakura_pale"]),
-        (-0.45, 0.45, 4.65, 0.80, 0.80, 0.55, P["sakura_pale"]),
+        (0.0, 0.0, 4.35, 1.40, 1.30, 0.82, P["leaf_green"]),
+        (-1.15, -0.45, 3.80, 0.98, 0.92, 0.65, P["leaf_deep"]),
+        (1.25, 0.35, 3.95, 1.05, 0.95, 0.66, P["leaf_green"]),
+        (0.15, 1.05, 4.00, 0.92, 0.88, 0.60, P["leaf_sun"]),
+        (0.20, -0.95, 4.10, 0.88, 0.86, 0.58, P["leaf_sun"]),
+        (-0.40, 0.40, 4.70, 0.85, 0.85, 0.58, P["leaf_sun"]),
     ]
     for x, y, z, sx, sy, sz, mat in clusters:
         add_part(parts, sphere_fn(1.0, 12, 8), mat, loc=(x, y, z), scale=(sx, sy, sz), smooth=True)
 
+    detail.canopy(parts, P, clusters)
     return finalize_model("Tree", parts, target_height=5.00)
 
 
 def build_gate(P):
     parts = []
-    # Two pillars (~6m wide total span)
-    for sx in (-2.05, 2.05):
-        add_part(parts, cyl_fn(0.32, 0.28, 0.65, 12), P["obsidian"], loc=(sx, 0, 0.325))
-        add_part(parts, cyl_fn(0.24, 0.21, 4.30, 12), P["vermilion"], loc=(sx, 0, 2.50))
-        add_part(parts, cyl_fn(0.26, 0.26, 0.12, 12), P["gold"], loc=(sx, 0, 0.70))
-    # Lower tie beam (nuki)
-    add_part(parts, box_fn(5.20, 0.22, 0.28), P["vermilion"], loc=(0, 0, 3.65))
-    # Center strut & gold plaque
-    add_part(parts, box_fn(0.26, 0.24, 0.75), P["vermilion"], loc=(0, 0, 4.08))
-    add_part(parts, box_fn(0.55, 0.30, 0.55), P["gold"], loc=(0, -0.03, 4.10))
-    # Upper lintel (kasagi & shimaki) with upturned ends
-    add_part(parts, box_fn(5.60, 0.38, 0.30), P["vermilion"], loc=(0, 0, 4.58))
-    add_part(parts, box_fn(6.00, 0.46, 0.22), P["obsidian"], loc=(0, 0, 4.82))
-    for sx, ry in ((-2.85, -0.26), (2.85, 0.26)):
-        add_part(parts, box_fn(0.75, 0.44, 0.22), P["obsidian"], loc=(sx, 0, 4.92), rot=(0, ry, 0))
+    for sx in (-2.20, 2.20):
+        add_part(parts, box_fn(1.10, 1.10, 0.55), P["limestone_dark"], loc=(sx, 0, 0.275))
+        add_part(parts, box_fn(0.86, 0.86, 3.10), P["limestone"], loc=(sx, 0, 2.10))
+        add_part(parts, box_fn(0.96, 0.96, 0.24), P["limestone_dark"], loc=(sx, 0, 3.72))
+        for k in range(1, 7):
+            add_part(parts, box_fn(.89,.89,.045), P["limestone_dark"], loc=(sx,0,.55+k*.44))
+    detail.voussoirs(parts, P)
+    moss_spots = [
+        (-2.20, -0.35, 0.65, 0.65, 0.30, 0.28, P["moss"]),
+        (2.15, -0.30, 2.80, 0.55, 0.30, 0.50, P["ivy"]),
+        (-2.20, -0.44, 1.85, 0.26, 0.14, 0.90, P["ivy"]),
+    ]
+    for x, y, z, sx, sy, sz, mat in moss_spots:
+        add_part(parts, sphere_fn(0.5, 8, 6), mat, loc=(x, y, z), scale=(sx, sy, sz), smooth=True)
 
     return finalize_model("Gate", parts, target_width=6.00)
 
 
 def build_altar(P):
     parts = []
-    # Stepped dais (~2m wide)
-    add_part(parts, box_fn(2.00, 1.60, 0.22), P["stone"], loc=(0, 0, 0.11))
-    add_part(parts, box_fn(1.64, 1.28, 0.22), P["stone_light"], loc=(0, 0, 0.33))
-    # Shrine table body
-    add_part(parts, box_fn(1.30, 0.92, 0.62), P["obsidian"], loc=(0, 0, 0.75))
-    add_part(parts, box_fn(1.44, 1.06, 0.12), P["vermilion"], loc=(0, 0, 1.12))
-    add_part(parts, box_fn(1.48, 1.10, 0.05), P["gold"], loc=(0, 0, 1.04))
-    # Corner ritual posts
-    for sx in (-0.58, 0.58):
-        for sy in (-0.40, 0.40):
-            add_part(parts, cyl_fn(0.045, 0.04, 0.42, 8), P["vermilion"], loc=(sx, sy, 1.38))
-            add_part(parts, sphere_fn(0.055, 8, 6), P["gold"], loc=(sx, sy, 1.60))
-    # Central mana basin & floating crystal core
-    add_part(parts, cyl_fn(0.28, 0.36, 0.16, 12), P["gold"], loc=(0, 0, 1.26))
-    add_part(parts, cyl_fn(0.14, 0.01, 0.38, 6), P["mana"], loc=(0, 0, 1.62))
-    add_part(parts, cyl_fn(0.01, 0.14, 0.22, 6), P["mana"], loc=(0, 0, 1.32))
+    add_part(parts, box_fn(2.00, 1.60, 0.22), P["limestone_dark"], loc=(0, 0, 0.11))
+    add_part(parts, box_fn(1.64, 1.28, 0.22), P["limestone"], loc=(0, 0, 0.33))
+    add_part(parts, box_fn(1.30, 0.92, 0.62), P["limestone"], loc=(0, 0, 0.75))
+    add_part(parts, box_fn(1.44, 1.06, 0.12), P["limestone_dark"], loc=(0, 0, 1.12))
+    add_part(parts, box_fn(1.48, 1.10, 0.06), P["gold"], loc=(0, 0, 1.04))
+    add_part(parts, sphere_fn(0.22, 8, 6), P["moss"], loc=(-0.78, -0.58, 0.25), scale=(1.2, 0.8, 0.6), smooth=True)
+    add_part(parts, sphere_fn(0.18, 8, 6), P["moss"], loc=(0.68, 0.45, 0.45), scale=(1.1, 0.8, 0.6), smooth=True)
+    for sx in (-0.56, 0.56):
+        for sy in (-0.38, 0.38):
+            add_part(parts, cyl_fn(0.045, 0.04, 0.36, 8), P["gold"], loc=(sx, sy, 1.36))
+    add_part(parts, cyl_fn(0.26, 0.34, 0.18, 12), P["gold"], loc=(0, 0, 1.27))
+    add_part(parts, sphere_fn(0.16, 12, 8), P["amber"], loc=(0, 0, 1.54), smooth=True)
 
     return finalize_model("Altar", parts, target_width=2.00)
 
 
 def build_crystal(P):
     parts = []
-    # Stone collar & gold rune ring
-    add_part(parts, cyl_fn(0.48, 0.38, 0.24, 8), P["stone"], loc=(0, 0, 0.12))
+    add_part(parts, cyl_fn(0.48, 0.38, 0.24, 8), P["limestone_dark"], loc=(0, 0, 0.12))
     add_part(parts, cyl_fn(0.40, 0.40, 0.06, 12), P["gold"], loc=(0, 0, 0.26))
-    # Central tall crystal spire (~1.5m)
     add_part(parts, cyl_fn(0.22, 0.16, 1.05, 6), P["mana"], loc=(0, 0, 0.72))
     add_part(parts, cyl_fn(0.16, 0.0, 0.32, 6), P["mana"], loc=(0, 0, 1.40))
-    # Surrounding crystal shards
     shards = [
         (0.24, -0.12, 0.48, (0.35, 0.45, 0), 0.72, 0.11, P["violet"]),
         (-0.22, -0.16, 0.45, (0.40, -0.35, 0), 0.68, 0.10, P["mana"]),
@@ -353,42 +366,100 @@ def build_crystal(P):
 
 def build_lantern(P):
     parts = []
-    # Stepped stone base
-    add_part(parts, cyl_fn(0.38, 0.34, 0.18, 6), P["stone"], loc=(0, 0, 0.09))
-    add_part(parts, cyl_fn(0.30, 0.24, 0.16, 6), P["stone_light"], loc=(0, 0, 0.26))
-    # Column shaft & collar
-    add_part(parts, cyl_fn(0.13, 0.11, 0.78, 8), P["stone"], loc=(0, 0, 0.73))
-    add_part(parts, cyl_fn(0.28, 0.22, 0.14, 6), P["stone_light"], loc=(0, 0, 1.18))
-    # Glowing firebox (hibukuro) with corner struts
-    add_part(parts, cyl_fn(0.17, 0.17, 0.34, 6), P["amber"], loc=(0, 0, 1.42))
-    for i in range(6):
-        a = i * math.pi / 3.0
-        add_part(parts, box_fn(0.05, 0.05, 0.36), P["obsidian"], loc=(math.cos(a) * 0.19, math.sin(a) * 0.19, 1.42))
-    # Pagoda roof (kasa) & gold hoju finial
-    add_part(parts, cyl_fn(0.46, 0.14, 0.24, 6), P["vermilion"], loc=(0, 0, 1.71))
-    add_part(parts, cyl_fn(0.48, 0.44, 0.05, 6), P["obsidian"], loc=(0, 0, 1.60))
-    add_part(parts, sphere_fn(0.08, 10, 8), P["gold"], loc=(0, 0, 1.89))
-    add_part(parts, cyl_fn(0.05, 0.0, 0.12, 8), P["gold"], loc=(0, 0, 1.98))
+    add_part(parts, cyl_fn(0.32, 0.26, 0.28, 8), P["limestone_dark"], loc=(0, 0, 0.14))
+    add_part(parts, cyl_fn(0.06, 0.05, 1.32, 8), P["iron"], loc=(0, 0, 0.94))
+    add_part(parts, box_fn(0.06, 0.44, 0.06), P["iron"], loc=(0, -0.16, 1.62))
+    add_part(parts, cyl_fn(0.02, 0.02, 0.14, 6), P["iron"], loc=(0, -0.34, 1.54))
+    add_part(parts, cyl_fn(0.16, 0.13, 0.28, 6), P["amber"], loc=(0, -0.34, 1.32))
+    add_part(parts, cyl_fn(0.22, 0.04, 0.16, 6), P["iron"], loc=(0, -0.34, 1.52))
+    add_part(parts, cyl_fn(0.16, 0.18, 0.05, 6), P["iron"], loc=(0, -0.34, 1.16))
+    for i in range(4):
+        a = i * math.pi * 0.5 + 0.4
+        add_part(parts, box_fn(0.025, 0.025, 0.30), P["iron"],
+                 loc=(math.cos(a) * 0.16, -0.34 + math.sin(a) * 0.16, 1.32))
 
     return finalize_model("Lantern", parts, target_height=2.00)
 
 
 def build_pillar(P):
     parts = []
-    # Stepped plinth
-    add_part(parts, box_fn(0.90, 0.90, 0.24), P["stone"], loc=(0, 0, 0.12))
-    add_part(parts, box_fn(0.72, 0.72, 0.22), P["stone_light"], loc=(0, 0, 0.35))
-    # Octagonal shaft
-    add_part(parts, cyl_fn(0.28, 0.24, 2.45, 8), P["vermilion"], loc=(0, 0, 1.68))
-    # Gold ornamental bands
-    for z in (0.65, 1.85, 2.85):
-        add_part(parts, cyl_fn(0.29, 0.29, 0.08, 8), P["gold"], loc=(0, 0, z))
-    # Capital & glowing front mana rune
-    add_part(parts, box_fn(0.74, 0.74, 0.24), P["obsidian"], loc=(0, 0, 3.05))
-    add_part(parts, box_fn(0.84, 0.84, 0.18), P["stone"], loc=(0, 0, 3.26))
-    add_part(parts, cyl_fn(0.10, 0.10, 0.06, 6), P["mana"], loc=(0, -0.28, 2.35), rot=(1.57, 0, 0))
+    add_part(parts, box_fn(0.92, 0.92, 0.28), P["limestone_dark"], loc=(0, 0, 0.14))
+    add_part(parts, box_fn(0.76, 0.76, 0.24), P["limestone"], loc=(0, 0, 0.40))
+    add_part(parts, cyl_fn(0.30, 0.27, 2.30, 12), P["limestone"], loc=(0, 0, 1.65))
+    for z in (0.65, 1.85):
+        add_part(parts, cyl_fn(0.33, 0.33, 0.09, 12), P["limestone_dark"], loc=(0, 0, z))
+    add_part(parts, box_fn(0.32, 0.36, 0.65), P["limestone"], loc=(-0.10, 0.06, 2.98), rot=(0.15, -0.18, 0.3))
+    add_part(parts, box_fn(0.28, 0.26, 0.45), P["limestone_dark"], loc=(0.12, -0.08, 2.90), rot=(-0.2, 0.15, -0.2))
+    add_part(parts, sphere_fn(0.24, 8, 6), P["moss"], loc=(-0.24, -0.20, 0.55), scale=(1.0, 0.8, 0.7), smooth=True)
+    add_part(parts, sphere_fn(0.20, 8, 6), P["ivy"], loc=(0.20, -0.22, 2.40), scale=(0.8, 0.7, 1.4), smooth=True)
 
     return finalize_model("Pillar", parts, target_height=3.50)
+
+
+# --- NEW MODELS ---
+
+def build_cottage(P):
+    parts = []
+    add_part(parts, box_fn(4.80, 3.80, 0.45), P["limestone_dark"], loc=(0, 0, 0.225))
+    add_part(parts, box_fn(4.50, 3.50, 2.20), P["plaster"], loc=(0, 0, 1.55))
+    for sx in (-2.24, -0.75, 0.75, 2.24):
+        add_part(parts, box_fn(0.14, 3.56, 2.22), P["timber"], loc=(sx, 0, 1.55))
+    for sz in (0.50, 1.55, 2.60):
+        add_part(parts, box_fn(4.58, 3.56, 0.14), P["timber"], loc=(0, 0, sz))
+    add_part(parts, box_fn(0.85, 0.12, 1.55), P["timber"], loc=(0, -1.76, 1.22))
+    for sx in (-1.48, 1.48):
+        add_part(parts, box_fn(0.68, 0.12, 0.68), P["amber"], loc=(sx, -1.76, 1.72))
+        add_part(parts, box_fn(0.76, 0.10, 0.08), P["timber"], loc=(sx, -1.77, 1.36))
+    for sy, rx in ((-1.05, 0.68), (1.05, -0.68)):
+        add_part(parts, box_fn(5.00, 2.65, 0.22), P["shingle_red"], loc=(0, sy, 3.45), rot=(rx, 0, 0))
+    for sx in (-2.20, 2.20):
+        add_part(parts, cyl_fn(1.75, 0.05, 0.20, 4), P["plaster"], loc=(sx, 0, 3.30), rot=(0, 1.57, 0.785))
+    add_part(parts, box_fn(0.65, 0.65, 2.40), P["limestone"], loc=(1.55, 0.85, 3.85))
+    add_part(parts, box_fn(0.78, 0.78, 0.16), P["limestone_dark"], loc=(1.55, 0.85, 5.08))
+
+    return finalize_model("Cottage", parts, target_width=5.00)
+
+
+def build_fir(P):
+    parts = []
+    add_part(parts, cyl_fn(0.28, 0.12, 2.40, 10), P["wood"], loc=(0, 0, 1.20))
+    tiers = [
+        (1.90, 1.55, 1.65, P["fir_green"]),
+        (2.85, 1.25, 1.50, P["fir_mid"]),
+        (3.75, 0.98, 1.35, P["fir_green"]),
+        (4.55, 0.72, 1.20, P["fir_mid"]),
+        (5.30, 0.46, 1.15, P["fir_green"]),
+    ]
+    for z, r, h, mat in tiers:
+        add_part(parts, cyl_fn(r, 0.02, h, 10), mat, loc=(0, 0, z))
+
+    return finalize_model("Fir", parts, target_height=6.00)
+
+
+def build_flowers(P):
+    parts = []
+    tufts = [
+        (0.0, 0.0, 0.10, 0.35, 0.35, 0.18, P["leaf_green"]),
+        (-0.32, -0.18, 0.09, 0.28, 0.26, 0.16, P["leaf_deep"]),
+        (0.30, 0.16, 0.09, 0.28, 0.28, 0.16, P["leaf_sun"]),
+        (0.18, -0.28, 0.08, 0.25, 0.25, 0.15, P["leaf_green"]),
+    ]
+    for x, y, z, sx, sy, sz, mat in tufts:
+        add_part(parts, sphere_fn(0.5, 8, 6), mat, loc=(x, y, z), scale=(sx, sy, sz), smooth=True)
+    blooms = [
+        (0.00, 0.00, 0.52, P["flower_yellow"], 0.09),
+        (-0.22, -0.15, 0.44, P["flower_blue"], 0.08),
+        (0.24, -0.12, 0.48, P["flower_pink"], 0.085),
+        (-0.12, 0.22, 0.42, P["flower_white"], 0.08),
+        (0.18, 0.24, 0.50, P["flower_yellow"], 0.075),
+        (-0.36, 0.05, 0.38, P["flower_pink"], 0.075),
+        (0.36, -0.02, 0.40, P["flower_blue"], 0.075),
+    ]
+    for x, y, z, mat, r in blooms:
+        add_part(parts, cyl_fn(0.012, 0.010, z, 6), P["leaf_green"], loc=(x, y, z * 0.5))
+        add_part(parts, sphere_fn(r, 8, 6), mat, loc=(x, y, z), scale=(1.1, 1.1, 0.65), smooth=True)
+
+    return finalize_model("Flowers", parts, target_height=0.60)
 
 
 def export_fbx(obj, filepath):
@@ -422,6 +493,9 @@ def main():
     clear_scene()
     set_scene_units()
     palette = make_palette()
+    palette["lime"] = get_mat("LeafTips", (.58,.79,.18))
+    palette["chestnut"] = get_mat("Chestnut", (.39,.19,.095))
+    palette["copper"] = get_mat("Copper", (.73,.27,.09))
 
     builders = [
         build_hero,
@@ -433,6 +507,9 @@ def main():
         build_crystal,
         build_lantern,
         build_pillar,
+        build_cottage,
+        build_fir,
+        build_flowers,
     ]
 
     models = [fn(palette) for fn in builders]
@@ -441,7 +518,7 @@ def main():
     for obj in models:
         out_path = os.path.join(FBX_DIR, f"{obj.name}.fbx")
         export_fbx(obj, out_path)
-        print(f"EXPORTED: {out_path}")
+        print(f"EXPORTED: {out_path} ({len(obj.data.loop_triangles)} triangles)")
 
     # Arrange cleanly in the .blend file for artist inspection
     x_cursor = 0.0

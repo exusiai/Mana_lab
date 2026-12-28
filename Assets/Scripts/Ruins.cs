@@ -132,6 +132,7 @@ public partial class Frontier
     void Tag(Transform target,string text,float height)
     {
         var p = eye.WorldToScreenPoint(target.position + Vector3.up*height);
+        if (p.z <= 0 || (!tactical && Distance(target)>9)) return;
         GUI.Box(new Rect(p.x/Scale-84,(Screen.height-p.y)/Scale-20,168,24),text);
     }
 
@@ -151,7 +152,7 @@ public partial class Frontier
         GUI.Label(new Rect(28,41,w-45,23),rules.Combat ?
             $"YOUR TURN     {rules.Order}     |     AP {rules.AP}     Move {rules.MoveLeft:0.0}m     |     Warden {Distance(enemy):0.0}m" :
             rules.Won ? "The seal is gone. Approach the shrine beyond the gate." : "Follow the stone path. Speak to Nagi or inspect the crystal at the gate.");
-        GUI.Label(new Rect(28,62,w-45,24),"Click ground: move     Q / E: rotate     Wheel: zoom     Tab: spell lab     Space: end turn     R: restart");
+        GUI.Label(new Rect(28,62,w-45,24),"Click: move     Q / E: rotate     Wheel: zoom     V: camera     Tab: spell lab     Space: end turn     R: restart");
         GUI.Box(new Rect(12,h-148,w-24,136),"");
         GUI.Label(new Rect(24,h-104,w-410,100),rules.Log);
         float y = h-139;
