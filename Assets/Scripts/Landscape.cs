@@ -9,7 +9,10 @@ public partial class Frontier
         eye.farClipPlane = 220f;
         eye.backgroundColor = Tint("7fb9e8");
 
-        RenderSettings.ambientLight = Tint("9bb7d4");
+        RenderSettings.ambientMode = AmbientMode.Trilight;
+        RenderSettings.ambientSkyColor = Tint("b1c8ed");
+        RenderSettings.ambientEquatorColor = Tint("899bc0");
+        RenderSettings.ambientGroundColor = Tint("807363");
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Linear;
         RenderSettings.fogColor = Tint("b6d9ee");
@@ -18,10 +21,18 @@ public partial class Frontier
 
         var sun = new GameObject("Dawn").AddComponent<Light>();
         sun.type = LightType.Directional;
-        sun.color = Tint("ffe8b8");
-        sun.intensity = 1.08f;
+        sun.color = Tint("ffe1ab");
+        sun.intensity = 1.36f;
         sun.shadows = LightShadows.Soft;
-        sun.transform.rotation = Quaternion.Euler(38f, -34f, 0f);
+        sun.shadowStrength = .82f;
+        sun.transform.rotation = Quaternion.Euler(32f, 133f, 0f);
+        var fill = new GameObject("Sky bounce").AddComponent<Light>();
+        fill.type = LightType.Directional;
+        fill.color = Tint("c4ddff");
+        fill.intensity = .32f;
+        fill.transform.rotation = Quaternion.Euler(28,-25,0);
+        if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
+            eye.gameObject.AddComponent<ForestLight>().Setup(sun);
 
         var root = new GameObject("Landscape").transform;
 

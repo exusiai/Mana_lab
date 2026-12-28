@@ -64,6 +64,18 @@ public static class Preview
             game.ToggleView();
             if (!eye.orthographic) throw new System.Exception("Tactical view unavailable");
             if (render) Capture(eye,"Tactical");
+            float swing = 0;
+            game.Navigate(new Vector3(1,0,-9));
+            for (int frame=0; frame<12; frame++)
+            {
+                game.Advance(1f/60);
+                if (game.GaitDisplacement <= swing) continue;
+                swing = game.GaitDisplacement;
+                if (render && swing>.06f) Capture(eye,"Walk");
+            }
+            if (swing < .04f) throw new System.Exception("Walking pose did not animate");
+            for (int frame=0; frame<60; frame++) game.Advance(1f/60);
+            if (game.GaitDisplacement > .005f) throw new System.Exception("Walking pose persisted while idle");
             if (render)
             {
                 eye.orthographicSize = 4;
@@ -75,14 +87,12 @@ public static class Preview
                 }
                 eye.orthographicSize = 8;
             }
-            game.Navigate(new Vector3(1,0,-9));
-            game.Advance(.2f);
             var start = eye.WorldToViewportPoint(new Vector3(0,0,-9));
             if (Mathf.Abs(start.x-.5f) > .01f || Mathf.Abs(start.y-.38f) > .01f
                 || Vector3.Distance(game.Position,new Vector3(1,0,-9)) > .01f)
                 throw new System.Exception("Movement or camera check failed");
             game.CheckJourney();
-            Debug.Log("FRONTIER PLAY MODE PASS: movement, crystal, spells, victory, altar");
+            Debug.Log($"FRONTIER PLAY MODE PASS: gait {swing:F3}m, idle, crystal, spells, victory, altar");
             EditorApplication.Exit(0);
         }
         catch (System.Exception error)

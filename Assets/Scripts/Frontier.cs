@@ -5,6 +5,19 @@ public partial class Frontier : MonoBehaviour
     Camera eye;
     Transform hero;
     public Vector3 Position => hero.position;
+    void OnDestroy()
+    {
+        if (gaitMesh) Destroy(gaitMesh);
+        if (!mage) return;
+        var mesh = mage.GetComponent<MeshFilter>();
+        if (!mesh || !mesh.sharedMesh || mesh.sharedMesh.name!="Local NPC") return;
+        foreach (var material in mage.GetComponent<MeshRenderer>().sharedMaterials)
+        {
+            Destroy(material.mainTexture);
+            Destroy(material);
+        }
+        Destroy(mesh.sharedMesh);
+    }
     Vector3 goal;
     float yaw = 0, zoom = 6;
     bool tactical;
@@ -19,6 +32,7 @@ public partial class Frontier : MonoBehaviour
         eye.clearFlags = CameraClearFlags.SolidColor;
         Landscape();
         hero = Model("Hero",goal = new Vector3(0,0,-9),"e2b15e",1.8f);
+        InitGait();
         SetupEncounter();
         Follow();
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
@@ -144,6 +158,7 @@ public partial class Frontier : MonoBehaviour
         hero.position = Vector3.MoveTowards(before,goal,step);
         var delta = hero.position - before;
         if (delta.sqrMagnitude > .000001f) hero.forward = delta;
+        StepGait(delta.magnitude,dt);
         AfterMove(delta.magnitude);
     }
 
