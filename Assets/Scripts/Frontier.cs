@@ -60,7 +60,12 @@ public partial class Frontier : MonoBehaviour
     static Transform Model(string name, Vector3 pos, string color, float height)
     {
         var prefab = Resources.Load<GameObject>("Models/"+name);
-        if (prefab) return Instantiate(prefab,pos,Quaternion.identity).transform;
+        if (prefab)
+        {
+            var model = Instantiate(prefab,pos,Quaternion.identity).transform;
+            model.name = name;
+            return model;
+        }
         var root = new GameObject(name).transform;
         root.position = pos;
         Block(name,pos+Vector3.up*height*.5f,new Vector3(.8f,height,.8f),color).SetParent(root);
@@ -83,7 +88,11 @@ public partial class Frontier : MonoBehaviour
         if (!blocked && Input.GetMouseButtonDown(0))
         {
             Ray ray = eye.ScreenPointToRay(Input.mousePosition);
-            if (floor.Raycast(ray,out float hit)) Navigate(ray.GetPoint(hit));
+            if (floor.Raycast(ray,out float hit))
+            {
+                Navigate(ray.GetPoint(hit));
+                Pulse(goal,"ffdd91");
+            }
         }
         Advance(Time.deltaTime);
         Follow();
@@ -102,8 +111,4 @@ public partial class Frontier : MonoBehaviour
         AfterMove(delta.magnitude);
     }
 
-    partial void SetupEncounter();
-    partial void HandleEncounter(ref bool blocked);
-    partial void LimitMove(ref float step);
-    partial void AfterMove(float meters);
 }

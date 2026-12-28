@@ -10,6 +10,7 @@ public static class EncounterTests
         TestInitialContract();
         TestDensityThresholdsAndCrystalBoost();
         TestSealAndBreak();
+        TestChannelAndRelease();
         TestOutsideCombatHealOnly();
         TestCombatInitiativeMoveAttackAndNoAutoEndTurn();
         TestCastThermalWindPushAndValidation();
@@ -50,13 +51,13 @@ public static class EncounterTests
     {
         var e = new Encounter();
         // Far from crystal at baseDensity = 2 -> Density ~ 2 (unlocks P1, blocks P2)
-        e.Tick(2.0f, 2.0f, 20.0f);
+        e.Tick(2.0f, 2.0f, 20.0f, crystalAmbient: 5);
         Assert(e.Density >= 1.99f && e.Density < 2.5f, "Far from crystal, density should be ~2");
         Assert(e.Preview(2, 1).Contains("Ready"), "P1 should be ready at density 2");
         Assert(e.Preview(2, 2).Contains("Blocked"), "P2 should be blocked at density 2");
 
         // Close to crystal at baseDensity = 2 -> crystal boost unlocks P2 (>= 5)
-        e.Tick(2.0f, 2.0f, 0.5f);
+        e.Tick(2.0f, 2.0f, 0.5f, crystalAmbient: 5);
         Assert(e.Density >= 5.0f, "Close to crystal at base 2 should boost density >= 5, got " + e.Density);
         Assert(e.Preview(2, 2).Contains("Ready"), "P2 should be ready with crystal boost");
 
@@ -64,6 +65,24 @@ public static class EncounterTests
         e.Tick(2.0f, 5.0f, 0.5f);
         Assert(e.Density >= 8.0f, "Close to crystal at base 5 should boost density >= 8, got " + e.Density);
         Assert(e.Preview(2, 3).Contains("Ready"), "P3 should be ready with crystal boost");
+    }
+
+    private static void TestChannelAndRelease()
+    {
+        var e = new Encounter();
+        e.Tick(1, 5, 0);
+        e.Break();
+        float peak = e.Density;
+        e.Tick(3, 5, 0);
+        Assert(e.Density < peak && e.Density > 5 && e.Stored == 0, "Released field should decay locally");
+        e.Tick(1, 5, 20);
+        Assert(e.Density == 5, "Burst must stay at the crystal");
+        e.Throughput = 4;
+        Assert(e.Preview(2,2).Contains("Throughput"), "Throughput should cap channeling");
+        e.Efficiency = 2;
+        Assert(e.Preview(2,2).Contains("Ready"), "Efficiency should reduce channel load");
+        e.Control = 3;
+        Assert(e.Preview(2,2).Contains("control"), "Complex formulas need control");
     }
 
     private static void TestSealAndBreak()

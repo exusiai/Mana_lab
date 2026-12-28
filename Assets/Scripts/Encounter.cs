@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 public class Encounter
 {
-    private const int MaxLogLines = 24;
+    private const int MaxLogLines = 4;
     private readonly List<string> _logLines = new List<string>();
     private Random _rng;
     private int _turnNumber;
@@ -23,15 +23,19 @@ public class Encounter
     public string Log { get; private set; }
     public string Order { get; private set; }
 
-    // Configurable 5 attributes
+    public float Throughput = 9, Perception = 1, Efficiency = 1;
+    public int Control = 5;
+    public bool EnemyFirst { get; private set; }
     public int Might { get; set; } = 2;
     public int Agility { get; set; } = 2;
     public int Focus { get; set; } = 2;
     public int Willpower { get; set; } = 2;
-    public int Resonance { get; set; } = 2;
 
     // Configurable crystal properties
-    public float CrystalCapacity { get; set; } = 20f;
+    public float Purity = .8f, Volume = 25, Hardness = 2;
+    public float CrystalCapacity => Volume * Purity;
+    float cloud;
+    float proximity;
     public float CrystalBoostMax { get; set; } = 4.0f;
     public float CrystalRange { get; set; } = 8.0f;
     public float CrystalExchangeRate { get; set; } = 0.25f;
@@ -68,7 +72,7 @@ public class Encounter
         AP = 0;
         MoveLeft = 0f;
         Density = 0f;
-        Stored = 12f;
+        Stored = CrystalCapacity * .8f;
         Combat = false;
         Won = false;
         Lost = false;
@@ -84,7 +88,7 @@ public class Encounter
         Seed = seed;
     }
 
-    public void Tick(float seconds, float baseDensity, float crystalDistance)
+    public void Tick(float seconds, float baseDensity, float crystalDistance, float? crystalAmbient = null)
     {
         if (seconds <= 0f)
         {
@@ -93,41 +97,18 @@ public class Encounter
 
         float ambient = Math.Max(0f, baseDensity);
         float dist = Math.Max(0f, crystalDistance);
-        float proximity = CrystalRange > 0f ? Math.Max(0f, 1f - dist / CrystalRange) : 0f;
-        float resScale = 1f + Math.Max(0, Resonance) * 0.1f;
-
-        float targetDensity = ambient;
-
-        if (!Sealed && !Broken && Stored > 0f)
+        proximity = CrystalRange > 0f ? Math.Max(0f, 1f - dist / CrystalRange) : 0f;
+        cloud *= (float)Math.Exp(-CrystalDisperseRate * seconds);
+        if (!Sealed && !Broken)
         {
             float capacity = Math.Max(1f, CrystalCapacity);
             float crystalPotential = (Stored / capacity) * 10f;
-            float gradient = crystalPotential - ambient;
-
-            if (gradient >= 0f)
-            {
-                float release = Math.Min(Stored, (gradient * CrystalExchangeRate + CrystalDisperseRate) * proximity * resScale * seconds);
-                Stored -= release;
-            }
-            else
-            {
-                float absorb = Math.Min(capacity - Stored, (-gradient) * CrystalExchangeRate * proximity * resScale * seconds);
-                Stored += absorb;
-            }
-
-            float storedRatio = Math.Min(1f, Stored / Math.Max(1f, capacity * 0.4f));
-            float boost = CrystalBoostMax * proximity * storedRatio * (1f + Math.Max(0, Resonance - 2) * 0.05f);
-            targetDensity = ambient + boost;
+            float gradient = crystalPotential - (crystalAmbient ?? ambient);
+            float exchange = gradient * Math.Min(capacity/10f, CrystalExchangeRate * seconds);
+            Stored = Math.Max(0, Math.Min(capacity, Stored - exchange));
+            cloud = Math.Min(CrystalBoostMax, Math.Max(0, gradient) * CrystalBoostMax);
         }
-        else if (Broken && Stored > 0f)
-        {
-            float disperse = Math.Min(Stored, CrystalDisperseRate * 5f * seconds);
-            Stored -= disperse;
-            targetDensity = ambient + disperse * proximity;
-        }
-
-        float blend = Math.Min(1f, seconds * 2.0f);
-        Density = Math.Max(0f, Density + (targetDensity - Density) * blend);
+        Density = ambient + cloud * proximity;
     }
 
     public void Toggle()
@@ -139,6 +120,7 @@ public class Encounter
         }
 
         Sealed = !Sealed;
+        if (Sealed) cloud = 0;
         AddLog(Sealed ? "Crystal sealed." : "Crystal unsealed.");
     }
 
@@ -152,9 +134,10 @@ public class Encounter
 
         Broken = true;
         Sealed = false;
-        float burst = Stored * 0.5f;
-        Stored -= burst;
-        Density = Math.Max(0f, Density + burst);
+        float burst = Stored;
+        Stored = 0;
+        cloud += burst;
+        Density += burst * proximity;
         AddLog("Crystal shattered! Released " + burst.ToString("0.0") + " mana into local density.");
     }
 
@@ -181,13 +164,14 @@ public class Encounter
         int playerRoll = RollDice(1, 20) + Agility;
         int enemyRoll = RollDice(1, 20) + EnemyAgility;
         bool playerFirst = playerRoll >= enemyRoll;
+        EnemyFirst = !playerFirst;
 
         Order = playerFirst
             ? "Player (" + playerRoll + ") -> Enemy (" + enemyRoll + ")"
             : "Enemy (" + enemyRoll + ") -> Player (" + playerRoll + ")";
 
         RefreshTurnResources();
-        AddLog("Combat started at 7m! Initiative: " + Order + ".");
+        AddLog("Initiative: " + Order + ".");
     }
 
     public void EndTurn(float distance)
@@ -247,7 +231,6 @@ public class Encounter
         }
 
         MoveLeft = Math.Max(0f, MoveLeft - meters);
-        AddLog("Moved " + meters.ToString("0.0") + "m. MoveLeft: " + MoveLeft.ToString("0.0") + "m.");
     }
 
     public void Attack(float distance)
@@ -369,7 +352,7 @@ public class Encounter
         string status = reason == null ? "Ready" : "Blocked: " + reason;
 
         return name + " P" + power + " [" + effect + "] | Need Density " + reqDensity.ToString("0.0")
-            + ", Stamina " + stamCost + ", AP " + apCost + " | " + status;
+            + ", Stamina " + stamCost + ", Control " + (power + principle) + ", AP " + apCost + " | " + status;
     }
 
     private string ValidateCast(int principle, int power, float distance, bool checkCombatAndRange)
@@ -411,6 +394,8 @@ public class Encounter
         }
 
         float reqDensity = GetRequiredDensity(power);
+        if (power + principle > Control) return "Insufficient control.";
+        if (reqDensity > Throughput) return "Throughput exceeded.";
         if (Density + 0.0001f < reqDensity)
         {
             return "Insufficient Density (need " + reqDensity.ToString("0.0") + ", have " + Density.ToString("0.0") + ").";
@@ -440,11 +425,9 @@ public class Encounter
         return total;
     }
 
-    private static float GetRequiredDensity(int power)
+    private float GetRequiredDensity(int power)
     {
-        if (power == 1) return 2.0f;
-        if (power == 2) return 5.0f;
-        return 8.0f;
+        return (3 * power - 1) / Math.Max(.01f, Efficiency);
     }
 
     private static int GetStaminaCost(int power)

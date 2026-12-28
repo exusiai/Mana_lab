@@ -4,8 +4,9 @@ import bpy
 import bmesh
 from mathutils import Matrix, Vector
 
-BLEND_OUT = r"G:\devfolder\Mana_lab\Tools\Art\ManaLab_Models.blend"
-FBX_DIR = r"G:\devfolder\Mana_lab\Assets\Resources\Models"
+HERE = os.path.dirname(os.path.abspath(__file__))
+BLEND_OUT = os.path.join(HERE, "ManaLab_Models.blend")
+FBX_DIR = os.path.abspath(os.path.join(HERE, "..", "..", "Assets", "Resources", "Models"))
 
 
 def clear_scene():

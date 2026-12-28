@@ -38,16 +38,17 @@ public static class Preview
     {
         try
         {
-            var game = Object.FindFirstObjectByType<Frontier>();
-            if (!game || !Object.FindFirstObjectByType<Camera>()) return;
+            var game = Object.FindAnyObjectByType<Frontier>();
+            var eye = Object.FindAnyObjectByType<Camera>();
+            if (!game || !eye) return;
             EditorApplication.update -= Check;
             game.Navigate(new Vector3(1,0,-9));
             game.Advance(.2f);
-            var eye = Object.FindFirstObjectByType<Camera>();
             if (Vector3.Distance(eye.transform.position + eye.transform.forward*32,new Vector3(0,0,-9)) > .01f
                 || Vector3.Distance(game.Position,new Vector3(1,0,-9)) > .01f)
                 throw new System.Exception("Movement or camera check failed");
-            Debug.Log("FRONTIER PLAY MODE PASS");
+            game.CheckJourney();
+            Debug.Log("FRONTIER PLAY MODE PASS: movement, crystal, spells, victory, altar");
             EditorApplication.Exit(0);
         }
         catch (System.Exception error)
