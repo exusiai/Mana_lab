@@ -26,6 +26,9 @@ sysinfo.txt
 !Tools/Tests/EncounterTests.csproj
 Tools/Tests/bin/
 Tools/Tests/obj/
+!Tools/Demo2DCoreTests/Demo2DCoreTests.csproj
+Tools/Demo2DCoreTests/bin/
+Tools/Demo2DCoreTests/obj/
 *.blend1
 *.unityproj
 *.sln

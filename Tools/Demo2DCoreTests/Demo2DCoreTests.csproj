@@ -1,0 +1,20 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Demo2DCoreTests.cs" />
+    <Compile Include="..\..\Assets\Demo2D\Core\WorldState.cs" Link="Core\WorldState.cs" />
+    <Compile Include="..\..\Assets\Demo2D\Core\CharacterState.cs" Link="Core\CharacterState.cs" />
+    <Compile Include="..\..\Assets\Demo2D\Core\CrystalState.cs" Link="Core\CrystalState.cs" />
+  </ItemGroup>
+
+</Project>
+
+
