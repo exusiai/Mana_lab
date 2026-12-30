@@ -17,6 +17,8 @@ public static class EncounterTests
         TestEnemyAutoAttackWithin4mAndLoss();
         TestWinCondition();
         TestDeterminismWithSeed();
+        LocalDemoFlowTests.Run(Assert);
+        LocalDemoMovementTests.Run(Assert);
 
         Console.WriteLine("Passed: " + _passed + ", Failed: " + _failed);
         return _failed == 0 ? 0 : 1;

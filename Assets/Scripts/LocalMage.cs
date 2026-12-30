@@ -8,12 +8,13 @@ public partial class Frontier
 {
     // The reference is for local use only. Do not copy it into Resources or the player.
     const string Archive = "9c548a0ff8c5db530cc3c5ef93508d84_8096360489177056452.zip";
-    static Transform LocalMage(Vector3 position)
+    public bool LocalMagePackageLoaded { get; private set; }
+
+    Transform LocalMage(Vector3 position)
     {
-        string root = Path.GetDirectoryName(Application.dataPath);
-        if (!Application.isEditor) root = Path.GetDirectoryName(root);
-        string path = Path.Combine(root,"Library",Archive);
-        if (!File.Exists(path)) return Model("Mage",position,"7377cc",1.8f);
+        LocalMagePackageLoaded = false;
+        string path = FindLocalMageArchive();
+        if (path == null) return Model("Mage",position,"7377cc",1.8f);
 
         using var file = File.OpenRead(path);
         using var zip = new ZipArchive(file,ZipArchiveMode.Read);
@@ -112,7 +113,43 @@ public partial class Frontier
         model.AddComponent<MeshFilter>().sharedMesh=mesh;
         model.AddComponent<MeshRenderer>().sharedMaterials=mats;
         model.transform.position=position-Vector3.up*mesh.bounds.min.y;
-        Debug.Log("本地角色已加载："+mesh.vertexCount);
+        LocalMagePackageLoaded = true;
         return model.transform;
+    }
+
+    static string FindLocalMageArchive()
+    {
+        DirectoryInfo dataDirectory = new DirectoryInfo(Path.GetFullPath(Application.dataPath));
+        DirectoryInfo projectDirectory = null;
+
+        if (Application.isEditor)
+        {
+            if (!string.Equals(dataDirectory.Name, "Assets", StringComparison.OrdinalIgnoreCase))
+                return null;
+            projectDirectory = dataDirectory.Parent;
+        }
+        else
+        {
+            if (!dataDirectory.Name.EndsWith("_Data", StringComparison.OrdinalIgnoreCase))
+                return null;
+
+            DirectoryInfo buildDirectory = dataDirectory.Parent;
+            if (buildDirectory == null) return null;
+
+            if (string.Equals(buildDirectory.Name, "Builds", StringComparison.OrdinalIgnoreCase))
+            {
+                projectDirectory = buildDirectory.Parent;
+            }
+            else if (string.Equals(buildDirectory.Name, "ManaFrontierExpanded", StringComparison.OrdinalIgnoreCase) &&
+                     buildDirectory.Parent != null &&
+                     string.Equals(buildDirectory.Parent.Name, "Builds", StringComparison.OrdinalIgnoreCase))
+            {
+                projectDirectory = buildDirectory.Parent.Parent;
+            }
+        }
+
+        if (projectDirectory == null) return null;
+        string candidatePath = Path.Combine(projectDirectory.FullName, "Library", Archive);
+        return File.Exists(candidatePath) ? candidatePath : null;
     }
 }

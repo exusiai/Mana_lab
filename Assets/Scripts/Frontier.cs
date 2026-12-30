@@ -2,6 +2,13 @@ using UnityEngine;
 
 public partial class Frontier : MonoBehaviour
 {
+    public const float WorldMinX = -14f;
+    public const float WorldMaxX = 14f;
+    public const float WorldMinZ = -20f;
+    public const float WorldMaxZ = 22f;
+    public static Vector2 WorldMinXZ { get { return new Vector2(WorldMinX, WorldMinZ); } }
+    public static Vector2 WorldMaxXZ { get { return new Vector2(WorldMaxX, WorldMaxZ); } }
+
     Camera eye;
     Transform hero;
     public Vector3 Position => hero.position;
@@ -34,14 +41,95 @@ public partial class Frontier : MonoBehaviour
         hero = Model("Hero",goal = new Vector3(0,0,-9),"e2b15e",1.8f);
         InitGait();
         SetupEncounter();
+        SetupSideQuest();
+        Debug.Log("LocalMagePackageLoaded=" + LocalMagePackageLoaded.ToString().ToLowerInvariant());
         Follow();
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
         if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-frontierPreview") >= 0)
             StartCoroutine(CaptureInterface());
+        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-frontierRiverPreview") >= 0)
+            StartCoroutine(PrepareRiverPreview());
 #endif
     }
 
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+    System.Collections.IEnumerator PrepareRiverPreview()
+    {
+        var target = new Vector3(8f, 0f, -16f);
+        Navigate(target);
+        float deadline = Time.realtimeSinceStartup + 20f;
+        while (Vector3.Distance(Position, target) > .05f && Time.realtimeSinceStartup < deadline &&
+               !rules.Combat && !rules.Lost && !complete)
+            yield return null;
+        if (Vector3.Distance(Position, target) > .05f)
+        {
+            Debug.LogError("FrontierRiverPreviewReady=false");
+            string[] launchArgs = System.Environment.GetCommandLineArgs();
+            if (System.Array.IndexOf(launchArgs, "-frontierRiverCapture") >= 0 &&
+                System.Array.IndexOf(launchArgs, "-frontierRiverCaptureExit") >= 0)
+                Application.Quit();
+            yield break;
+        }
+        if (!tactical) ToggleView();
+        Debug.Log("FrontierRiverPreviewReady=true");
+
+        string[] args = System.Environment.GetCommandLineArgs();
+        int captureIndex = System.Array.IndexOf(args, "-frontierRiverCapture");
+        bool exitAfterCapture = System.Array.IndexOf(args, "-frontierRiverCaptureExit") >= 0;
+        if (captureIndex < 0) yield break;
+        if (captureIndex + 1 >= args.Length)
+        {
+            Debug.LogError("FrontierRiverCaptureReady=false");
+            if (exitAfterCapture) Application.Quit();
+            yield break;
+        }
+
+        string path = args[captureIndex + 1];
+        string root = System.IO.Path.GetPathRoot(path);
+        string parent = System.IO.Path.GetDirectoryName(path);
+        if (!System.IO.Path.IsPathRooted(path) || string.IsNullOrEmpty(root) || root.Length < 3 ||
+            string.IsNullOrEmpty(parent) || !System.IO.Directory.Exists(parent) || System.IO.File.Exists(path))
+        {
+            Debug.LogError("FrontierRiverCaptureReady=false");
+            if (exitAfterCapture) Application.Quit();
+            yield break;
+        }
+
+        yield return new WaitForEndOfFrame();
+        if (System.IO.File.Exists(path))
+        {
+            Debug.LogError("FrontierRiverCaptureReady=false");
+            if (exitAfterCapture) Application.Quit();
+            yield break;
+        }
+        bool captured = false;
+        Texture2D frame = null;
+        try
+        {
+            frame = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+            frame.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0);
+            frame.Apply();
+            byte[] png = frame.EncodeToPNG();
+            if (png != null && png.Length > 0)
+            {
+                using (var file = new System.IO.FileStream(path, System.IO.FileMode.CreateNew,
+                    System.IO.FileAccess.Write, System.IO.FileShare.None))
+                    file.Write(png, 0, png.Length);
+                captured = true;
+            }
+        }
+        catch (System.Exception)
+        {
+            captured = false;
+        }
+        finally
+        {
+            if (frame != null) Destroy(frame);
+        }
+        Debug.Log("FrontierRiverCaptureReady=" + captured.ToString().ToLowerInvariant());
+        if (exitAfterCapture) Application.Quit();
+    }
+
     System.Collections.IEnumerator CaptureInterface()
     {
         var folder = System.IO.Path.Combine(Application.dataPath, "..", "..", "Logs");
@@ -130,8 +218,8 @@ public partial class Frontier : MonoBehaviour
     {
         if (Input.GetKeyDown(KeyCode.V)) ToggleView();
         yaw += (Input.GetKey(KeyCode.E) ? 1 : Input.GetKey(KeyCode.Q) ? -1 : 0)*80*Time.deltaTime;
-        if (tactical) eye.orthographicSize = Mathf.Clamp(eye.orthographicSize-Input.mouseScrollDelta.y,5,12);
-        else zoom = Mathf.Clamp(zoom-Input.mouseScrollDelta.y,4,9);
+        if (tactical) eye.orthographicSize = Mathf.Clamp(eye.orthographicSize-Input.mouseScrollDelta.y,5,21);
+        else zoom = Mathf.Clamp(zoom-Input.mouseScrollDelta.y,4,14);
         Follow();
         bool blocked = false;
         HandleEncounter(ref blocked);
@@ -148,7 +236,9 @@ public partial class Frontier : MonoBehaviour
         Follow();
     }
 
-    public void Navigate(Vector3 p) => goal = new Vector3(Mathf.Clamp(p.x,-7,7),0,Mathf.Clamp(p.z,-11,14));
+    public void Navigate(Vector3 p) => goal = new Vector3(
+        Mathf.Clamp(p.x, WorldMinX, WorldMaxX), 0,
+        Mathf.Clamp(p.z, WorldMinZ, WorldMaxZ));
 
     public void Advance(float dt)
     {

@@ -70,6 +70,7 @@ public partial class Frontier
         if (Input.GetKeyDown(KeyCode.Space) && rules.Combat) EnemyTurn();
         Sense(Time.deltaTime);
         if (!Near(mage)) dialogue = false;
+        UpdateSideQuestDialogue();
         Vector2 mouse = new Vector2(Input.mousePosition.x,Screen.height-Input.mousePosition.y)/Scale;
         blocked = IsUiBlocking(mouse);
     }
@@ -109,7 +110,9 @@ public partial class Frontier
         Vector3 away = enemy.position - Position;
         if (away.sqrMagnitude < .001f) away = Vector3.forward;
         var next = enemy.position + away.normalized*push;
-        enemy.position = new Vector3(Mathf.Clamp(next.x,-7,7),0,Mathf.Clamp(next.z,-11,14));
+        enemy.position = new Vector3(
+            Mathf.Clamp(next.x,WorldMinX,WorldMaxX), 0,
+            Mathf.Clamp(next.z,WorldMinZ,WorldMaxZ));
         PlaySpellFx(principle,power,hero.position,principle==2 ? hero.position : enemy.position);
         enemy.gameObject.SetActive(!rules.Won);
     }

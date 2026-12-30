@@ -28,7 +28,7 @@ public partial class Frontier
 
     Texture2D texCard, texCardDark, texPill, texTag, texBtn, texBtnHover, texBtnActive;
     Texture2D texAccent, texAccentHover, texDanger, texDangerHover, texGridOn;
-    Texture2D texMinimap, texPlayerArrow, texMarkerMage, texMarkerCrystal, texMarkerEnemy, texMarkerAltar;
+    Texture2D texMinimap, texPlayerArrow, texMarkerMage, texMarkerCrystal, texMarkerEnemy, texMarkerAltar, texMarkerSideQuest;
     Texture2D texBarBg, texHpFill, texStamFill, texManaFill, texPipOn, texPipOff;
     Texture2D texCircleTeal, texCircleTealHover, texCircleGold, texCircleGoldHover, texCircleIndigo, texCircleIndigoHover;
     Texture2D texIconFire, texIconWind, texIconHeal, texIconLab, texIconSword, texIconTurn, texIconMana;
@@ -214,8 +214,10 @@ public partial class Frontier
                 return r;
             }
 
-            float wx = (dx / half) * 15.5f;
-            float wz = 1.5f + (dy / half) * 15.5f;
+            float mapU = 0.5f + dx / (2f * half);
+            float mapV = 0.5f + dy / (2f * half);
+            float wx = WorldMinX + ((mapU - 0.12f) / 0.76f) * (WorldMaxX - WorldMinX);
+            float wz = WorldMinZ + ((mapV - 0.12f) / 0.76f) * (WorldMaxZ - WorldMinZ);
             Color c = (Mathf.Sin(wx * 0.9f) * Mathf.Cos(wz * 0.7f) > 0.15f) ? grassLight : grass;
 
             if (wx < -4f) c = Color.Lerp(c, hollow, Mathf.Clamp01((-4f - wx) * 0.55f + 0.35f));
@@ -223,14 +225,14 @@ public partial class Frontier
 
             // Stone road running up the center
             float roadDist = Mathf.Abs(wx);
-            if (roadDist < 1.55f && wz >= -11f && wz <= 12f)
+            if (roadDist < 1.55f && wz >= WorldMinZ && wz <= WorldMaxZ)
                 c = Color.Lerp(c, path, Mathf.Clamp01(1.55f - roadDist));
             // Shrine circular plaza around altar (0, 11)
             float plazaDist = Mathf.Sqrt(wx * wx + (wz - 11f) * (wz - 11f));
             if (plazaDist < 3.2f)
                 c = Color.Lerp(c, path, 0.55f);
             // Outer border subtle vignette
-            if (wx < -7.5f || wx > 7.5f || wz < -11.5f || wz > 14.5f)
+            if (wx < WorldMinX || wx > WorldMaxX || wz < WorldMinZ || wz > WorldMaxZ)
                 c = Color.Lerp(c, water, 0.45f);
 
             // Subtle compass hairlines
@@ -382,6 +384,7 @@ public partial class Frontier
         texMarkerCrystal = MakeDot(Tint("66f7ff"), Tint("123845"), true);
         texMarkerEnemy = MakeDot(Tint("ff546e"), Tint("40121b"), false);
         texMarkerAltar = MakeDot(Tint("ffe082"), Tint("4d3812"), true);
+        texMarkerSideQuest = MakeDot(Tint("ff86d9"), Tint("441b3c"), false);
 
         Color barBack = Tint("09141d"); barBack.a = 0.82f;
         texBarBg = MakeRoundedRect(32, 12, 5, barBack, Tint("355e6e"), 1.1f);
@@ -586,6 +589,7 @@ public partial class Frontier
     // Shared layout rects so OnGUI and click-blocking match 1:1
     Rect MinimapRect() => new Rect(16, 14, 114, 114);
     Rect ObjectiveRect() => new Rect(138, 18, 290, rules.Combat ? 74 : 58);
+    Rect SideQuestHintRect() => new Rect(138, rules.Combat ? 98 : 82, 290, 40);
     Rect TopRightRect(float w) => new Rect(w - 372, 14, 356, 36);
     Rect HelpCardRect(float w) => new Rect(w - 308, 56, 292, 126);
     Rect LabRect(float w) => new Rect(w - 356, 60, 340, 326);
@@ -602,6 +606,7 @@ public partial class Frontier
         float w = Screen.width / Scale, h = Screen.height / Scale;
         if (MinimapRect().Contains(mouse)) return true;
         if (ObjectiveRect().Contains(mouse)) return true;
+        if (SideQuestHintRect().Contains(mouse)) return true;
         if (TopRightRect(w).Contains(mouse)) return true;
         if (showHelp && HelpCardRect(w).Contains(mouse)) return true;
         if (lab && LabRect(w).Contains(mouse)) return true;
@@ -613,6 +618,9 @@ public partial class Frontier
         if (hasContextBtn && ContextBtnsRect(w, h).Contains(mouse)) return true;
         bool hasContextCard = (Near(mage) && dialogue) || (Near(crystal) && !rules.Broken && !rules.Lost);
         if (hasContextCard && ContextCardRect(w, h).Contains(mouse)) return true;
+        if (SideContextAvailable() && (ContextBtnsRect(w, h).Contains(mouse) ||
+            ((ActiveSideNpc >= 0 || !string.IsNullOrEmpty(basketMessage)) &&
+             ContextCardRect(w, h).Contains(mouse)))) return true;
         return false;
     }
 
@@ -633,8 +641,8 @@ public partial class Frontier
         void Marker(Transform t, Texture2D dot)
         {
             if (!t || !t.gameObject.activeSelf) return;
-            float u = Mathf.Clamp(0.5f + t.position.x / 31f, 0.12f, 0.88f);
-            float v = Mathf.Clamp(0.5f + (t.position.z - 1.5f) / 31f, 0.12f, 0.88f);
+            float u = MinimapU(t.position.x);
+            float v = MinimapV(t.position.z);
             float px = mr.x + u * mr.width - 7f;
             float py = mr.y + (1f - v) * mr.height - 7f;
             GUI.DrawTexture(new Rect(px, py, 14, 14), dot);
@@ -650,16 +658,28 @@ public partial class Frontier
         }
         if (!rules.Won) Marker(enemy, texMarkerEnemy);
         Marker(altar, texMarkerAltar);
+        if (BasketQuest != BasketQuestStage.Completed)
+            Marker(BasketQuest == BasketQuestStage.Accepted ? basket : sideNpcs[0], texMarkerSideQuest);
 
         // Player directional arrow
-        float hu = Mathf.Clamp(0.5f + Position.x / 31f, 0.12f, 0.88f);
-        float hv = Mathf.Clamp(0.5f + (Position.z - 1.5f) / 31f, 0.12f, 0.88f);
+        float hu = MinimapU(Position.x);
+        float hv = MinimapV(Position.z);
         Vector2 pivot = new Vector2(mr.x + hu * mr.width, mr.y + (1f - hv) * mr.height);
         float angle = Mathf.Atan2(hero.forward.x, hero.forward.z) * Mathf.Rad2Deg;
         Matrix4x4 saved = GUI.matrix;
         GUIUtility.RotateAroundPivot(angle, pivot);
         GUI.DrawTexture(new Rect(pivot.x - 10, pivot.y - 10, 20, 20), texPlayerArrow);
         GUI.matrix = saved;
+    }
+
+    static float MinimapU(float x)
+    {
+        return Mathf.Lerp(0.12f, 0.88f, Mathf.InverseLerp(WorldMinX, WorldMaxX, x));
+    }
+
+    static float MinimapV(float z)
+    {
+        return Mathf.Lerp(0.12f, 0.88f, Mathf.InverseLerp(WorldMinZ, WorldMaxZ, z));
     }
 
     void DrawObjective()
@@ -673,6 +693,69 @@ public partial class Frontier
                 ? "目标：前往大门后的祭坛激活圣殿"
                 : "目标：沿石板路前行，与凪交谈或探查魔晶";
         GUI.Label(new Rect(r.x + 12, r.y + 28, r.width - 24, r.height - 32), line, subTitleStyle);
+    }
+
+    void DrawSideQuestHint()
+    {
+        Rect r = SideQuestHintRect();
+        GUI.Box(r, "", cardStyle);
+        string text;
+        switch (BasketQuest)
+        {
+            case BasketQuestStage.NotStarted: text = "支线：东南居民求助 · 地图粉色圆点"; break;
+            case BasketQuestStage.Accepted: text = "支线：前往河边取篮 · 地图粉色圆点"; break;
+            case BasketQuestStage.Recovered: text = "支线：交还米娅篮子 · 地图粉色圆点"; break;
+            default: text = "支线：河边采集篮 · 已完成"; break;
+        }
+        GUI.Label(new Rect(r.x + 10, r.y + 6, r.width - 20, r.height - 12), text, subTitleStyle);
+    }
+
+    bool SideContextAvailable()
+    {
+        if (Near(mage) || (Near(crystal) && !rules.Broken && !rules.Lost) || (Near(altar) && rules.Won))
+            return false;
+        return NearestSideInteraction() >= 0;
+    }
+
+    void DrawSideContext(float w, float h)
+    {
+        if (!SideContextAvailable()) return;
+        int target = NearestSideInteraction();
+        Rect btns = ContextBtnsRect(w, h);
+        Rect card = ContextCardRect(w, h);
+        if (target == 3)
+        {
+            string label = BasketQuest == BasketQuestStage.Accepted ? "拾取采集篮" : "查看采集篮";
+            if (GUI.Button(new Rect(btns.x, btns.y, btns.width, 30), label, accentButtonStyle))
+            {
+                if (!RecoverBasket()) basketMessage = "这是河边的采集篮。先向居民了解情况。";
+            }
+            if (!string.IsNullOrEmpty(basketMessage))
+            {
+                GUI.Box(card, "", darkCardStyle);
+                GUI.Label(new Rect(card.x + 14, card.y + 7, card.width - 28, 20), "河边采集篮", titleStyle);
+                GUI.Label(new Rect(card.x + 14, card.y + 28, card.width - 28, 46), basketMessage, infoStyle);
+            }
+            return;
+        }
+
+        if (GUI.Button(new Rect(btns.x, btns.y, 122, 30),
+            ActiveSideNpc == target ? "结束交谈" : "交谈", accentButtonStyle))
+        {
+            if (ActiveSideNpc == target) ActiveSideNpc = -1;
+            else TalkToSideNpc(target);
+        }
+        if (ActiveSideNpc != target) return;
+
+        if (target == 0 && BasketQuest == BasketQuestStage.NotStarted &&
+            GUI.Button(new Rect(btns.x + 130, btns.y, 122, 30), "接取寻篮委托", accentButtonStyle))
+            AcceptBasketQuest();
+        if (target == 0 && BasketQuest == BasketQuestStage.Recovered &&
+            GUI.Button(new Rect(btns.x + 130, btns.y, 122, 30), "交还采集篮", accentButtonStyle))
+            DeliverBasketQuest();
+        GUI.Box(card, "", darkCardStyle);
+        GUI.Label(new Rect(card.x + 14, card.y + 7, card.width - 28, 20), SideNpcNames[target], titleStyle);
+        GUI.Label(new Rect(card.x + 14, card.y + 28, card.width - 28, 46), SideQuestDialogue, infoStyle);
     }
 
     void DrawTopRight(float w)
@@ -892,14 +975,19 @@ public partial class Frontier
             Tag(crystal, rules.Sealed ? "封印魔晶" : "解封魔晶", 1.9f);
         Tag(mage, "凪 · 野外学者", 2.1f);
         Tag(altar, rules.Won ? "激活祭坛" : "封印祭坛", 2.2f);
+        for (int i = 0; i < sideNpcs.Length; i++)
+            if (sideNpcs[i] != null) Tag(sideNpcs[i], SideNpcNames[i], 2.1f);
+        if (basket != null && basket.gameObject.activeSelf) Tag(basket, "河边采集篮", .8f);
 
         DrawMinimap();
         DrawObjective();
+        DrawSideQuestHint();
         DrawTopRight(w);
         DrawLog(h);
         DrawBottomBars(w, h);
         DrawActionCluster(w, h);
         DrawContext(w, h);
+        DrawSideContext(w, h);
         DrawSpellLab(w);
         DrawOutcome(w, h);
     }

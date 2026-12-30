@@ -8,5 +8,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\..\Assets\Scripts\Encounter.cs" Link="Encounter.cs" />
+    <Compile Include="..\..\Assets\ManalabLocal\Runtime\LocalDemoFlow.cs" Link="LocalDemoFlow.cs" />
+    <Compile Include="..\..\Assets\ManalabLocal\Runtime\LocalDemoMovement.cs" Link="LocalDemoMovement.cs" />
+    <Compile Include="..\..\Assets\ManalabLocal\Runtime\LocalDemoEndingSequence.cs" Link="LocalDemoEndingSequence.cs" />
   </ItemGroup>
 </Project>

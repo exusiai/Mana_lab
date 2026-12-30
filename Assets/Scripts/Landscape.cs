@@ -80,6 +80,33 @@ public partial class Frontier
 
         // Wildflower clusters along path edges and cottages
         PlaceFlowerClusters(root);
+
+        BuildOuterTrails(root, baseMat);
+        PlaceOuterClearings(root);
+        BuildOuterRiver(root, baseMat);
+    }
+
+    static bool IsOuterRiver(float x, float z, float margin = 0f)
+    {
+        if (z < -22f - margin || z > -9f + margin) return false;
+        float sampleZ = Mathf.Clamp(z, -22f, -9f);
+        return Mathf.Abs(x - OuterRiverCenter(sampleZ)) <= OuterRiverHalfWidth(sampleZ) + .8f + margin;
+    }
+
+    static float OuterRiverCenter(float z)
+    {
+        float t = Mathf.Clamp01((z + 16.8f) / 6.7f);
+        return 10.8f + 5f * t * t * (3f - 2f * t) + .18f * Mathf.Sin((z + 16.8f) * .68f);
+    }
+
+    static float OuterRiverHalfWidth(float z)
+    {
+        return 1.5f + .12f * Mathf.Sin(z * 1.05f) + .06f * Mathf.Sin(z * 2.17f);
+    }
+
+    static bool IsRiverQuestRoute(float x, float z)
+    {
+        return x >= 2.2f && x <= 8.6f && z >= -20f && z <= -10.2f;
     }
 
     static void MeadowBlades(Transform root, Material material)
@@ -98,10 +125,12 @@ public partial class Frontier
                 {
                     var foot = center + new Vector3(Unit()-.5f,0,Unit()-.5f);
                     var edge = Quaternion.Euler(0,Unit()*180,0)*Vector3.right*.032f;
+                    var tip = foot+new Vector3(.03f+Unit()*.09f,height*(.55f+Unit()*.55f),0);
+                    if (IsOuterRiver(foot.x, foot.z)) continue;
                     int k = points.Count;
                     points.Add(foot-edge);
                     points.Add(foot+edge);
-                    points.Add(foot+new Vector3(.03f+Unit()*.09f,height*(.55f+Unit()*.55f),0));
+                    points.Add(tip);
                     indices.Add(k); indices.Add(k+1); indices.Add(k+2);
                     indices.Add(k+2); indices.Add(k+1); indices.Add(k);
                 }
@@ -327,14 +356,15 @@ public partial class Frontier
             float x = side * (2.6f + (float)rng.NextDouble() * 9.5f);
             float sx = 2.0f + (float)rng.NextDouble() * 2.8f;
             float sz = 1.8f + (float)rng.NextDouble() * 2.5f;
-            turfPatches.Add(new CombineInstance
+            var patch = new CombineInstance
             {
                 mesh = sphereMesh,
                 transform = Matrix4x4.TRS(
                     new Vector3(x, -0.02f, z),
                     Quaternion.Euler(0f, (float)rng.NextDouble() * 180f, 0f),
                     new Vector3(sx, 0.06f, sz))
-            });
+            };
+            if (!IsOuterRiver(x, z, 1.4f)) turfPatches.Add(patch);
         }
 
         for (int c = 0; c < 72; c++)
@@ -398,14 +428,15 @@ public partial class Frontier
             float sx = 0.38f + (float)rng.NextDouble() * 0.48f;
             float sy = 0.14f + (float)rng.NextDouble() * 0.14f;
             float sz = 0.34f + (float)rng.NextDouble() * 0.44f;
-            mossyRocks.Add(new CombineInstance
+            var rock = new CombineInstance
             {
                 mesh = (r % 3 == 0) ? cubeMesh : sphereMesh,
                 transform = Matrix4x4.TRS(
                     new Vector3(rx, sy * 0.35f, z),
                     Quaternion.Euler((float)(rng.NextDouble() - 0.5) * 16f, (float)rng.NextDouble() * 360f, (float)(rng.NextDouble() - 0.5) * 16f),
                     new Vector3(sx, sy, sz))
-            });
+            };
+            if (!IsRiverQuestRoute(rx, z) && !IsOuterRiver(rx, z, .6f)) mossyRocks.Add(rock);
         }
 
         CreateCombinedMeshObject("Meadow_Patches", root, turfPatches, baseMat, "6ea34b", false);
@@ -458,6 +489,10 @@ public partial class Frontier
                         new Vector3(0.07f, h, 0.07f))
                 };
 
+                if (((Mathf.Abs(z + 16.8f) < 1.15f || Mathf.Abs(z - 18.9f) < 1.15f)
+                    && Mathf.Abs(x) < 13f) || IsOuterRiver(bx, bz)
+                    || IsRiverQuestRoute(bx, bz)) continue;
+
                 if ((i + b) % 2 == 0) grassLight.Add(ci);
                 else grassDeep.Add(ci);
             }
@@ -492,9 +527,183 @@ public partial class Frontier
                 float yaw = (float)rng.NextDouble() * 360f;
                 float scale = 0.9f + (float)rng.NextDouble() * 0.3f;
 
+                // Open side paths beyond the original playable corridor.
+                if (i == -8 || i == 9 || IsOuterRiver(x, z, 1.7f)) continue;
                 PlaceModel(root, modelName, new Vector3(x, 0f, z), hex, 5f, yaw, scale);
             }
         }
+    }
+
+    void BuildOuterTrails(Transform root, Material baseMat)
+    {
+        var stones = new List<CombineInstance>();
+        var moss = new List<CombineInstance>();
+        var cubeMesh = GetPrimitiveMesh(PrimitiveType.Cube);
+        var rng = new System.Random(7371);
+
+        foreach (float branchZ in new[] { -16.8f, 18.9f })
+        {
+            foreach (int side in new[] { -1, 1 })
+            {
+                for (int i = 0; i < 15; i++)
+                {
+                    float x = side * (1.7f + i * .76f);
+                    float bend = Mathf.Sin((x + branchZ) * .28f) * .28f;
+                    for (int row = 0; row < 2; row++)
+                    {
+                        float z = branchZ + bend + (row == 0 ? -.38f : .38f);
+                        var piece = new CombineInstance
+                        {
+                            mesh = cubeMesh,
+                            transform = Matrix4x4.TRS(
+                                new Vector3(x, .015f, z),
+                                Quaternion.Euler(0f, (float)(rng.NextDouble() - .5) * 15f, 0f),
+                                new Vector3(.65f + (float)rng.NextDouble() * .24f, .05f,
+                                    .55f + (float)rng.NextDouble() * .18f))
+                        };
+                        if ((i + row) % 4 == 0) moss.Add(piece);
+                        else stones.Add(piece);
+                    }
+                }
+            }
+        }
+
+        CreateCombinedMeshObject("OuterTrail_Stone", root, stones, baseMat, "c5bca4", true);
+        CreateCombinedMeshObject("OuterTrail_Moss", root, moss, baseMat, "869c77", true);
+    }
+
+    void PlaceOuterClearings(Transform root)
+    {
+        var clearing = new GameObject("Outer_Clearings").transform;
+        clearing.SetParent(root, false);
+
+        PlaceModel(clearing, "Cottage", new Vector3(-15.8f, 0f, -18.4f), "dfd2be", 5f, 28f, .95f);
+        PlaceModel(clearing, "Cottage", new Vector3(15.8f, 0f, 20.2f), "d6c8b4", 5f, -32f, .95f);
+
+        foreach (int side in new[] { -1, 1 })
+        {
+            foreach (float z in new[] { -16.8f, 18.9f })
+            {
+                bool riverBank = side > 0 && z < 0f;
+                PlaceModel(clearing, "Lantern", new Vector3(riverBank ? 13.45f : side * 11.6f, 0f, z + 1.1f),
+                    "ffbb55", 2f, 0f, .9f);
+                PlaceModel(clearing, "Flowers", new Vector3(riverBank ? 13.4f : side * 10.1f, 0f, z - 1.4f),
+                    "ed9fb0", .6f, side * 35f, 1f);
+            }
+
+            PlaceModel(clearing, "Pillar", new Vector3(side * 7f, 0f, 21f),
+                "846055", 3f, 0f, .8f);
+            foreach (float z in new[] { -20f, -7f, 7f, 22f })
+                PlaceModel(clearing, "Tree", new Vector3(side * 18f, 0f, z),
+                    "4f854d", 5f, side * 25f, 1f);
+        }
+    }
+
+    void BuildOuterRiver(Transform root, Material baseMat)
+    {
+        var river = new GameObject("River_Environment").transform;
+        river.SetParent(root, false);
+        var cube = GetPrimitiveMesh(PrimitiveType.Cube);
+        var sphere = GetPrimitiveMesh(PrimitiveType.Sphere);
+        var waterLight = new List<CombineInstance>();
+        var ripples = new List<CombineInstance>();
+        var bank = new List<CombineInstance>();
+        var grass = new List<CombineInstance>();
+        var bridge = new List<CombineInstance>();
+        var rng = new System.Random(4621);
+
+        CreateRiverRibbon("River_Bed", river, baseMat, "aaa68a", .006f, .7f);
+        CreateRiverRibbon("River_Water", river, baseMat, "609fa6", .022f, 0f);
+
+        for (int i = 0; i < 15; i++)
+        {
+            float z = -21.7f + i * .86f;
+            if (Mathf.Abs(z + 16.8f) < .95f) continue;
+            foreach (int side in new[] { -1, 1 })
+            {
+                float x = OuterRiverCenter(z) + side * (OuterRiverHalfWidth(z) + .13f);
+                if (side < 0 && (x - 8f) * (x - 8f) + (z + 19f) * (z + 19f) < 2.25f)
+                    continue;
+                float size = .24f + (float)rng.NextDouble() * .28f;
+                bank.Add(new CombineInstance
+                {
+                    mesh = i % 4 == 0 ? cube : sphere,
+                    transform = Matrix4x4.TRS(
+                        new Vector3(x, .045f, z + (float)(rng.NextDouble() - .5) * .35f),
+                        Quaternion.Euler(0f, (float)rng.NextDouble() * 180f, 0f),
+                        new Vector3(size, .12f + (float)rng.NextDouble() * .1f, size * 1.15f))
+                });
+
+                float grassX = x + side * (.4f + (float)rng.NextDouble() * .25f);
+                if (!IsRiverQuestRoute(grassX, z))
+                    for (int blade = 0; blade < 3; blade++)
+                        AddPart(grass, cube,
+                            new Vector3(grassX + (blade - 1) * .07f, .09f, z + blade * .06f),
+                            new Vector3(.045f, .18f + blade * .025f, .045f));
+            }
+        }
+
+        float[] glintPositions = { -21.2f, -19.5f, -18.4f, -15.0f, -13.6f, -12.1f, -10.7f };
+        for (int i = 0; i < glintPositions.Length; i++)
+        {
+            float z = glintPositions[i];
+            float x = OuterRiverCenter(z) + (float)(rng.NextDouble() - .5) * 2f;
+            var glint = new CombineInstance
+            {
+                mesh = sphere,
+                transform = Matrix4x4.TRS(new Vector3(x, .024f, z),
+                    Quaternion.Euler(0f, (float)rng.NextDouble() * 180f, 0f),
+                    new Vector3(.1f + (float)rng.NextDouble() * .12f, .006f,
+                        .1f + (float)rng.NextDouble() * .18f))
+            };
+            if (i % 3 == 0) ripples.Add(glint);
+            else waterLight.Add(glint);
+        }
+
+        for (int i = 0; i < 8; i++)
+            AddPart(bridge, cube, new Vector3(8.95f + i * .53f, .035f, -16.8f),
+                new Vector3(.5f, .03f, 1.4f));
+
+        CreateCombinedMeshObject("River_Water_Light", river, waterLight, baseMat, "7db5b4", false);
+        CreateCombinedMeshObject("River_Ripples", river, ripples, baseMat, "a9cfca", false);
+        CreateCombinedMeshObject("River_Bank_Stones", river, bank, baseMat, "a9a58f", true);
+        CreateCombinedMeshObject("River_Bank_Grass", river, grass, baseMat, "8ab35e", false);
+        CreateCombinedMeshObject("River_Bridge", river, bridge, baseMat, "c7b79a", true);
+    }
+
+    static void CreateRiverRibbon(string name, Transform parent, Material baseMat,
+        string color, float height, float bankWidth)
+    {
+        const int segments = 48;
+        var vertices = new Vector3[(segments + 1) * 2];
+        var triangles = new int[segments * 6];
+        for (int i = 0; i <= segments; i++)
+        {
+            float z = Mathf.Lerp(-22f, -9f, i / (float)segments);
+            float center = OuterRiverCenter(z);
+            float width = OuterRiverHalfWidth(z) + bankWidth;
+            vertices[i * 2] = new Vector3(center - width, height, z);
+            vertices[i * 2 + 1] = new Vector3(center + width, height, z);
+            if (i == segments) continue;
+            int vertex = i * 2;
+            int triangle = i * 6;
+            triangles[triangle] = vertex;
+            triangles[triangle + 1] = vertex + 2;
+            triangles[triangle + 2] = vertex + 1;
+            triangles[triangle + 3] = vertex + 1;
+            triangles[triangle + 4] = vertex + 2;
+            triangles[triangle + 5] = vertex + 3;
+        }
+
+        var mesh = new Mesh { name = name + "_Mesh", vertices = vertices, triangles = triangles };
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+        var surface = new GameObject(name);
+        surface.transform.SetParent(parent, false);
+        surface.AddComponent<MeshFilter>().sharedMesh = mesh;
+        var renderer = surface.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial = MakeMatteMaterial(baseMat, color);
+        renderer.shadowCastingMode = ShadowCastingMode.Off;
     }
 
     void PlaceFlowerClusters(Transform root)
