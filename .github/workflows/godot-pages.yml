@@ -31,6 +31,7 @@ jobs:
         with:
           path: ~/.local/share/godot/export_templates/4.5.1.stable/web_nothreads_release.zip
           key: godot-4.5.1-web-nothreads-release-v1
+          save-always: true
 
       - name: Install Godot 4.5.1 and Web export template
         shell: bash
@@ -45,7 +46,6 @@ jobs:
             --output "$RUNNER_TEMP/godot.zip"
           unzip -q "$RUNNER_TEMP/godot.zip" -d "$godot_dir"
           chmod +x "$godot_dir/Godot_v4.5.1-stable_linux.x86_64"
-          echo "$godot_dir/Godot_v4.5.1-stable_linux.x86_64" >> "$GITHUB_PATH"
 
           template="$template_dir/web_nothreads_release.zip"
           if [[ ! -s "$template" ]]; then
@@ -62,8 +62,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/site"
-          godot --headless --editor --path Godot --import
-          godot --headless --path Godot --export-release Web "$RUNNER_TEMP/site/index.html"
+          godot="$RUNNER_TEMP/godot/Godot_v4.5.1-stable_linux.x86_64"
+          "$godot" --headless --editor --path Godot --import
+          "$godot" --headless --path Godot --export-release Web "$RUNNER_TEMP/site/index.html"
           touch "$RUNNER_TEMP/site/.nojekyll"
 
       - name: Upload Pages artifact
