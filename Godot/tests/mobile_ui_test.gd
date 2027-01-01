@@ -4,6 +4,7 @@ const Main = preload("res://game/main.tscn")
 const R = preload("res://game/rules.gd")
 const C = preload("res://game/config.gd")
 const Inventory = preload("res://game/inventory.gd")
+const TouchRouter = preload("res://game/touch_router.gd")
 
 class TestGame extends "res://game/main.gd":
 	func _load_world() -> void:
@@ -254,7 +255,39 @@ func _run() -> void:
 	_check(game.state.battle.acted and hud.mana_bar.value < old_fill and stick.finger == 1,
 		"second finger casts during movement and updates the Mana bar below readout precision")
 	_touch(1, start, false)
+	_tap(hud.end_turn)
+	var attack_seed := 1
+	while true:
+		var probe: Dictionary = game.state.duplicate(true)
+		probe.rng = attack_seed
+		var attacker: Dictionary = probe.players.local
+		var proficiency := clampf(float(attacker.skills.get("melee", 0.0)), 0.0, 100.0)
+		var familiarity := float(attacker.weapon) if R._number(attacker.weapon) else 0.0
+		var roll := R._roll(probe, attacker, "melee", familiarity, proficiency)
+		var impact := R._impact(roll, C.MONSTER_DEFENSE_DC, 0)
+		if impact > 0 and impact < int(C.PARTS.body.lethal):
+			game.state.rng = attack_seed
+			break
+		attack_seed += 1
+	var hp_before_attack: float = game.state.monster.hp
+	game._set_snapshot(game.state, "local")
+	_tap(hud.attack_parts.body)
+	_check(game.state.monster.hp < hp_before_attack and hud.monster_health_bar.value == game.state.monster.hp
+		and game.state.battle.acted, "touch melee attack applies damage and refreshes the monster health bar")
 	game._restart()
+	root.size = Vector2i(740, 420)
+	hud._update_layout()
+	hud.show_menu(true)
+	hud._show_lobby(true)
+	await process_frame
+	var lobby_point := _center(hud._lobby_url)
+	_touch(8, lobby_point, true)
+	_touch(8, lobby_point, false)
+	_check(hud._lobby_url.has_focus() and hud._lobby_url.is_editing()
+		and hud._lobby_url.virtual_keyboard_enabled
+		and hud._lobby_url.virtual_keyboard_type == LineEdit.KEYBOARD_TYPE_URL,
+		"touch opens the editable lobby URL field with its virtual keyboard enabled")
+	hud._show_lobby(false)
 	_place("town", "blacksmith")
 	hud.network_updated(true, false, "ABCDEF12", false)
 	_check(not hud.inventory_toggle.visible and not hud.primary_button.visible and hud.atlas.online,

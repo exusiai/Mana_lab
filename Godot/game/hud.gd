@@ -45,6 +45,8 @@ var spirit: ProgressBar
 var health_text: Label
 var stamina_text: Label
 var spirit_text: Label
+var monster_health_bar: ProgressBar
+var monster_health_text: Label
 var turn_text: Label
 var combat_box: VBoxContainer
 var target_card: Control
@@ -173,6 +175,11 @@ func _ready() -> void:
 	context_card = ctx.get_parent()
 	turn_text = _label(ctx, "", 15, GOLD)
 	turn_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	monster_health_text = _label(ctx, "", 14, ROSE)
+	monster_health_text.hide()
+	monster_health_bar = _bar(ctx, ROSE)
+	monster_health_bar.custom_minimum_size.y = 8
+	monster_health_bar.hide()
 	combat_box = VBoxContainer.new()
 	ctx.add_child(combat_box)
 	var battle_actions := HBoxContainer.new()
@@ -434,6 +441,9 @@ func _make_lobby(card: VBoxContainer) -> void:
 	_lobby_menu.add_child(connection)
 	_lobby_url = LineEdit.new()
 	_lobby_url.placeholder_text = "WebSocket 服务地址"
+	_lobby_url.virtual_keyboard_enabled = true
+	_lobby_url.virtual_keyboard_show_on_focus = true
+	_lobby_url.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_URL
 	_lobby_url.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	connection.add_child(_lobby_url)
 	_connect_button = _button(connection, "连接", _toggle_connection)
@@ -809,6 +819,8 @@ func refresh(state: Dictionary, actor: String, online: bool, paused: bool, room:
 		primary_button.hide()
 		combat_box.hide()
 		target_card.hide()
+		monster_health_text.hide()
+		monster_health_bar.hide()
 		return
 	log_label.text = "手记 · " + str(state.log.back())
 	if battle.active and state.log.size() >= 2 and not touch_enabled:
@@ -824,12 +836,18 @@ func refresh(state: Dictionary, actor: String, online: bool, paused: bool, room:
 		turn_text.text = "第 %d 轮  ·  %s\n移动 %.1f m  /  行动 %d  ·  %s %.1f m" % [
 			int(battle.round), label, C.MOVE_LIMIT - float(battle.moved), 0 if battle.acted else 1,
 			R.monster_name(area), monster_dist]
+		monster_health_text.text = "%s 生命  %.0f / %.0f" % [
+			R.monster_name(area), float(monster.hp), float(monster.hp_max)]
+		monster_health_bar.max_value = float(monster.hp_max)
+		monster_health_bar.value = float(monster.hp)
 	elif state.failed:
 		turn_text.text = "委托仍有效，伤势需在医院治疗。"
 	elif p.resting:
 		turn_text.text = "休息中  ·  体力与精神恢复加倍"
 	elif R.can_reach(state, p, "hospital") and p.s < 10 and not need_help:
 		turn_text.text = "伤势已愈。出发前请先原地休息。"
+	monster_health_text.visible = battle.active
+	monster_health_bar.visible = battle.active
 	combat_box.visible = battle.active
 	target_card.visible = battle.active
 	var available: bool = own_turn and not battle.acted and not paused

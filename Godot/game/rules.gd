@@ -173,7 +173,8 @@ static func _area_mana(area: String) -> Dictionary:
 	return {"area": square_meters, "density": C.AREA_DENSITY[area], "amount": square_meters * C.AREA_DENSITY[area]}
 
 static func _new_monster(at: Array = L.MONSTER) -> Dictionary:
-	return {"x": at[0], "y": at[1], "limited": {}, "dead": false, "disabled": false,
+	return {"x": at[0], "y": at[1], "hp": C.MONSTER_MAX_HP, "hp_max": C.MONSTER_MAX_HP,
+		"limited": {}, "dead": false, "disabled": false,
 		"alert": true, "weapon": 0.0}
 
 static func active_monster(state: Dictionary) -> Dictionary:
@@ -684,8 +685,11 @@ static func _attack(state: Dictionary, actor: String, p: Dictionary, kind: Strin
 	if impact <= 0:
 		_log(state, "%s避开了攻击或防住了冲击。" % name)
 		return ""
+	monster.hp = maxf(0.0, float(monster.hp) - impact)
 	monster.limited[part_id] = true
-	if part.lethal != null and impact >= int(part.lethal):
+	_log(state, "%s的%s受限，受到%d点伤害（生命 %.0f/%.0f）。" % [
+		name, part.name, impact, float(monster.hp), float(monster.hp_max)])
+	if monster.hp <= 0.0 or (part.lethal != null and impact >= int(part.lethal)):
 		monster.dead = true
 		_finish_threat(state, "%s倒下，不再构成威胁。" % name)
 	elif _monster_disabled(monster):

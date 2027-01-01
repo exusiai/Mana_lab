@@ -9,6 +9,7 @@ var checks := 0
 func _initialize() -> void:
 	_noncombat()
 	_combat()
+	_combat_damage_accumulates()
 	_turn_order()
 	_failure_and_rescue()
 	_enemy_health_damage()
@@ -153,6 +154,31 @@ func _combat() -> void:
 	s = _walk(s, R.point("dungeon", "anomaly"))
 	s = _interact(s, "anomaly")
 	_check(s.ending, "combat route can reach the dragon")
+
+func _combat_damage_accumulates() -> void:
+	var s := _go_east(_collect(_enter()))
+	var monster := R.active_monster(s)
+	monster.hp = 100.0
+	monster.hp_max = 100.0
+	s.players.a.x = monster.x
+	s.players.a.y = monster.y + 1.0
+	var seed := 1
+	while true:
+		var probe: Dictionary = s.duplicate(true)
+		probe.rng = seed
+		var p: Dictionary = probe.players.a
+		var proficiency := clampf(float(p.skills.get("melee", 0.0)), 0.0, 100.0)
+		var familiarity := float(p.weapon) if R._number(p.weapon) else 0.0
+		var roll := R._roll(probe, p, "melee", familiarity, proficiency)
+		var impact := R._impact(roll, C.MONSTER_DEFENSE_DC, 0)
+		if impact > 0 and impact < int(C.PARTS.body.lethal):
+			s.rng = seed
+			break
+		seed += 1
+	var result := R.apply(s, "a", {"kind": "attack", "part": "body"}, true)
+	_check(result.has("state") and result.state.monster.hp < monster.hp
+		and not result.state.monster.dead,
+		"nonlethal body hits reduce cumulative monster health: " + str(result.get("error", result)))
 
 func _turn_order() -> void:
 	var s := _enter(["a", "b", "c"])

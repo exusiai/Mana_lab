@@ -84,6 +84,9 @@ func _run() -> void:
 	await process_frame
 	_check(hud._lobby_menu.visible, "touch opens online lobby")
 	_check(root.get_visible_rect().encloses(hud._lobby_menu.get_global_rect()), "lobby fits compact landscape")
+	_tap(hud._lobby_url)
+	_check(hud._lobby_url.has_focus() and hud._lobby_url.is_editing(),
+		"touch opens the lobby server URL editor")
 	hud._lobby_url.text = args[0]
 	_tap(hud._connect_button)
 	if not await _wait(func(): return a.status == Status.READY, "Godot UI connects to the Node server"):

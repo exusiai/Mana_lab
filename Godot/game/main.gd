@@ -257,7 +257,8 @@ func _action(action: Dictionary) -> void:
 	elif action.kind in ["cast", "attack"] and world and world.has_method("show_action"):
 		world.call("show_action", action.kind, local_id)
 		var monster := R.active_monster(state)
-		if not previous_monster.is_empty() and (monster.limited != previous_monster.limited or monster.dead):
+		if not previous_monster.is_empty() and (
+				monster.hp < previous_monster.hp or monster.limited != previous_monster.limited or monster.dead):
 			world.call("monster_action", "hit")
 	if result.get("enemy_action", "") == "attack" and world and world.has_method("monster_action"):
 		world.call("monster_action", "attack")

@@ -47,6 +47,7 @@ const COST_PRECISION := 10.0
 const DEFENSE_DC := int(DIFFICULTY.normal)
 const MONSTER_DEFENSE_DC := int(DIFFICULTY.normal)
 const PLAYER_ARMOR := 0
+const MONSTER_MAX_HP := 12.0
 const MONSTER_DAMAGE := [12, 2]
 const LEG_PENALTY := 0.5
 const ATTACK_LIMB_PENALTY := 2

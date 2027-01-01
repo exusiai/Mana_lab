@@ -109,6 +109,11 @@ func _run() -> void:
 		and head.get_theme_font_size("font_size") / hud._combat_pixel_scale() >= 13.5
 		and head.size.x / hud._combat_pixel_scale() >= 48.0,
 		"separate attack buttons keep readable screen-space text and compact frames")
+	state.monster.hp = 7.0
+	hud.refresh(state, "a", false, false, "", false)
+	_check(hud.monster_health_text.text == "守廊兽 生命  7 / 12"
+		and is_equal_approx(hud.monster_health_bar.ratio, 7.0 / 12.0),
+		"combat HUD displays cumulative monster health")
 	hud.position_combat_target(Vector2(-1000, -1000))
 	_check(hud.target_card.position.x >= 0 and hud.target_card.position.y >= 0, "target choices stay on screen")
 	state.battle.active = false
