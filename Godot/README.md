@@ -23,6 +23,8 @@ python -m http.server 8065 --bind 127.0.0.1 --directory .\Builds\ManalabWeb
 
 电脑打开 `http://127.0.0.1:8065/`；手机访问则把完整目录部署到静态 HTTPS 主机，用支持 WebGL 2 的浏览器横屏打开。初次加载需下载资源。Web 预设为单线程，不要求 COOP/COEP 响应头。横屏时用左侧摇杆移动，右侧按钮交互、战斗或切换奔跑。
 
+本仓库在 `feature/multiplayer-playtest` 配置了 GitHub Actions：Godot 项目更新后自动导出并发布到 GitHub Pages，导出包作为 Pages artifact 发布，不提交到 Git（当前 `index.pck` 超过 GitHub 单文件限制）。首次发布前，在仓库 **Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**。然后查看 **Actions → Deploy Godot Web to GitHub Pages**，等 build 和 deploy 均成功后，使用部署摘要给出的 HTTPS 页面地址。联机大厅仍需填写 `wss://mana-lab.onrender.com`；离线模式不依赖服务器。
+
 ## 从镇上出发
 
 - 创角可用鼠标或键盘：点击角色或用**方向键**切换五名旅人，查看对应立绘；用 **Tab** 切换焦点。输入最多 12 个字符的姓名（留空用名册姓名），点击「确认出发」或在姓名栏按 **Enter**。创角时游戏暂停，姓名和外观保留至本次进程结束，包括转场、重整和重开旅程。
