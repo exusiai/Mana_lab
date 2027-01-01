@@ -3,6 +3,7 @@ extends Node3D
 const Layout := preload("res://world/layout.gd")
 const Assets := preload("res://world/asset_library.gd")
 const Scenery := preload("res://world/scenery.gd")
+const Trails := preload("res://world/trails.gd")
 const Roster := preload("res://world/roster.gd")
 const PRESENTATION := preload("res://world/presentation.gdshader")
 const SPELL_TEXTURE := preload("res://world/assets/effects/magic_05.png")
@@ -10,15 +11,27 @@ const SLASH_TEXTURE := preload("res://world/assets/effects/slash_02.png")
 const WIND_TEXTURE := preload("res://world/assets/effects/twirl_02.png")
 const PARTY := ["knight/KnightCharacter", "women/Adventurer", "men/Adventurer"]
 const CAMERA_ARM := Vector3(10.5, 19.5, 25.5)
+const GROUND_RECTS := {
+	"town": Rect2(-58, -40, 116, 80),
+	"dungeon": Rect2(-51, -41.5, 102, 77),
+	"dungeon_deep": Rect2(-36, -28.5, 72, 55),
+}
+const TRAIL_GROUND := Rect2(-108, -76, 216, 152)
+const OPTIONAL_POINTS := {
+	"town": ["blacksmith", "apothecary", "trail"], "dungeon": ["stairs"],
+}
+const LOOT_POINTS := {"dungeon": ["gem", "chest"], "dungeon_deep": ["gem_deep", "chest_deep"]}
 const MARKER_TEXT := {
-	"town": {"npc": "◆  协会联络员 · 维斯佩尔", "exit": "◆  通往遗迹", "hospital": "✚  医院"},
-	"dungeon": {"exit": "◆  返回小镇", "evidence": "◆  遗迹记录", "lever": "◆  安全机关", "anomaly": "◆  Mana 异常"},
+	"town": {"npc": "◆  协会联络员 · 维斯佩尔", "exit": "◆  通往遗迹", "hospital": "✚  医院",
+		"blacksmith": "◆  铁匠铺", "apothecary": "✚  药剂店", "trail": "◆  通往秋日森径"},
+	"dungeon": {"exit": "◆  返回小镇", "evidence": "◆  遗迹记录", "lever": "◆  安全机关", "anomaly": "◆  Mana 异常",
+		"gem": "◆  玛那晶石", "chest": "◆  遗迹宝箱", "stairs": "▼  前往遗迹二层"},
+	"dungeon_deep": {"exit": "▲  返回遗迹一层", "gem_deep": "◆  深层晶石", "chest_deep": "◆  深层宝箱"},
 }
 
 var _view: SubViewport
 var _plate: TextureRect
 var _marker_canvas: Control
-var _world_font: SystemFont
 var _speech_panel: Panel
 var _speech_label: Label
 var _speech_text := ""
@@ -40,11 +53,17 @@ var _previous_local := Vector3.ZERO
 var _running := false
 var _sway_phase := 0.0
 var _sway_weight := 0.0
+var _sway_run := 0.0
 var _camera_sway := Vector3.ZERO
+var _optional_content := false
+var _hidden_markers: Dictionary = {}
 var _effects: Array[Dictionary] = []
 var _area := ""
 var _time := 0.0
 var _ending_time := -1.0
+var _monster_reaction := ""
+var _monster_reaction_time := 0.0
+var _monster_attack_pending := false
 
 
 func _ready() -> void:
@@ -54,7 +73,7 @@ func _ready() -> void:
 	_plate = TextureRect.new()
 	_plate.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_plate.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_plate.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	layer.add_child(_plate)
 	_plate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_presentation = ShaderMaterial.new()
@@ -64,9 +83,6 @@ func _ready() -> void:
 	_marker_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_marker_canvas)
 	_marker_canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_world_font = SystemFont.new()
-	_world_font.font_names = PackedStringArray(["Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC",
-		"PingFang SC", "WenQuanYi Micro Hei", "SimHei"])
 	_make_speech_panel()
 
 	_view = SubViewport.new()
@@ -110,6 +126,10 @@ func set_running(value: bool) -> void:
 	_running = value
 
 
+func set_optional_content(enabled: bool) -> void:
+	_optional_content = enabled
+
+
 func say_npc(text: String) -> void:
 	if _area != "town":
 		return
@@ -136,7 +156,6 @@ func _make_speech_panel() -> void:
 	_marker_canvas.add_child(_speech_panel)
 	_speech_label = Label.new()
 	_speech_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_speech_label.add_theme_font_override("font", _world_font)
 	_speech_label.add_theme_font_size_override("font_size", 19)
 	_speech_label.add_theme_color_override("font_color", Color("#fff1d4"))
 	_speech_panel.add_child(_speech_label)
@@ -149,7 +168,7 @@ func _fit_speech() -> void:
 	var paragraph := TextParagraph.new()
 	paragraph.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
 	paragraph.width = clampf(_marker_canvas.size.x - 52.0, 56.0, 350.0)
-	paragraph.add_string(_speech_text, _world_font, 19)
+	paragraph.add_string(_speech_text, _speech_label.get_theme_font("font"), _speech_label.get_theme_font_size("font_size"))
 	var lines := PackedStringArray()
 	for i in paragraph.get_line_count():
 		var bounds := paragraph.get_line_range(i)
@@ -176,9 +195,13 @@ func _update_speech() -> void:
 
 
 func _resize() -> void:
-	var rect := get_viewport().get_visible_rect().size
-	_view.size = Vector2i(clampi(roundi(420.0 * rect.x / maxf(rect.y, 1.0)), 420, 1120), 420)
-	_presentation.set_shader_parameter("plate_size", Vector2(_view.size))
+	var rect := get_viewport().get_visible_rect().size.max(Vector2.ONE)
+	var screen := rect if DisplayServer.get_name() == "headless" else Vector2(get_window().size)
+	var aspect := rect.x / rect.y
+	var max_height := 576.0 if OS.has_feature("web") else 648.0
+	var area_budget := max_height * max_height * (16.0 / 9.0)
+	var height := minf(max_height, minf(sqrt(area_budget / aspect), minf(screen.y, screen.x / aspect)))
+	_view.size = Vector2i(maxi(2, roundi(height * aspect)), maxi(2, roundi(height)))
 
 
 func _make_area(area: String) -> void:
@@ -186,46 +209,74 @@ func _make_area(area: String) -> void:
 	root.name = area.capitalize()
 	_stage.add_child(root)
 	var props := Scenery.new(_assets)
+	var labels: Dictionary = MARKER_TEXT.get(area, {})
 	if area == "town":
 		props.town(root)
-		var npc := Roster.create_actor(root, "medieval", 2.03)
-		npc.position = _point(area, "npc")
-		npc.rotation.y = 0.20
+		props.fixtures.trail = Trails.new(_assets).gate(root, _point(area, "trail"))
+		var npc := _assets.actor(root, "women/Medieval", _point(area, "npc"), 2.03, 0.20)
+		_pose_modular(npc, 0.0, 0.0)
 		_actor_fill(npc, true)
 		for spot in [Vector3(-10.27, 0, -3.35), Vector3(9.1, 0, -0.85), Vector3(-9.85, 0, 9.2)]:
 			var vendor := _assets.actor(root, "men/Farmer", spot, 1.62, (PI * 0.5) if spot.x < 0 else -(PI * 0.5))
 			_pose_modular(vendor, 0.0, 0.0)
-	else:
+	elif area == "dungeon":
 		props.dungeon(root)
 		var origin := Vector3(Layout.MONSTER[0], 0, Layout.MONSTER[1])
 		_monster = _assets.actor(root, "animals/Wolf", origin, 2.48, -0.55)
 		_actor_fill(_monster, false)
 		_play(_monster, "idle")
+	elif area == "dungeon_deep":
+		props.dungeon_deep(root)
+	else:
+		var trail := Trails.new(_assets)
+		trail.build(root, area)
+		_area_data[area] = trail
+		var at: Array = Layout.TRAIL_MONSTERS[area]
+		var wolf := _assets.actor(root, "animals/Wolf", Vector3(at[0], 0, at[1]), 1.32, -0.55)
+		_assets.tint(wolf, Color("#d3bd98"))
+		_play(wolf, "idle")
+		root.set_meta("wolf", wolf)
+		labels = {"exit": "◆  返回" + Layout.AREA_NAMES[Layout.trail_destination(area, "exit")],
+			"trail_chest": "◆  小宝箱"}
+		if Layout.POINTS[area].has("onward"):
+			labels.onward = "◆  通往" + Layout.AREA_NAMES[Layout.trail_destination(area, "onward")]
 	var markers: Dictionary = {}
-	for key: String in MARKER_TEXT[area]:
+	for key: String in labels:
 		var marker := Label.new()
-		marker.text = MARKER_TEXT[area][key]
+		marker.text = labels[key]
 		marker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		marker.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		marker.size = Vector2(224, 32)
-		marker.add_theme_font_override("font", _world_font)
 		marker.add_theme_font_size_override("font_size", 20)
-		marker.add_theme_constant_override("outline_size", 7)
-		marker.add_theme_color_override("font_color", Color("#ffe7ab") if area == "town" else Color("#b3f8e9"))
-		marker.add_theme_color_override("font_outline_color", Color("#141623"))
+		var ink := Color("#ffe7ab") if area == "town" or area in Layout.TRAILS else Color("#b3f8e9")
+		marker.add_theme_color_override("font_color", ink)
+		marker.add_theme_color_override("font_outline_color", ink)
+		marker.add_theme_color_override("font_shadow_color", Color("#141623"))
+		marker.add_theme_constant_override("outline_size", 1)
+		marker.add_theme_constant_override("shadow_outline_size", 5)
+		marker.add_theme_constant_override("shadow_offset_x", 0)
+		marker.add_theme_constant_override("shadow_offset_y", 1)
 		marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		marker.hide()
 		var height := 2.55 if key == "npc" else 1.72
 		if key == "anomaly":
 			height = 3.42
+		elif key == "blacksmith":
+			height = 3.25
+		elif key == "apothecary":
+			height = 2.75
 		_marker_canvas.add_child(marker)
 		markers[key] = {"label": marker, "point": _point(area, key) + Vector3.UP * height}
 	_areas[area] = root
-	_area_data[area] = props
+	if area not in Layout.TRAILS:
+		_area_data[area] = props
 	_markers[area] = markers
 
 
 func _switch(area: String, center: Vector3) -> void:
+	_monster_reaction = ""
+	_monster_reaction_time = 0.0
+	_monster_attack_pending = false
 	_speech_text = ""
 	_speech_until = 0.0
 	_speech_panel.hide()
@@ -246,6 +297,7 @@ func _switch(area: String, center: Vector3) -> void:
 	_previous_local = center
 	_sway_phase = 0.0
 	_sway_weight = 0.0
+	_sway_run = 0.0
 	_camera_sway = Vector3.ZERO
 	_ending_time = -1.0
 	if is_instance_valid(_dragon):
@@ -253,16 +305,33 @@ func _switch(area: String, center: Vector3) -> void:
 		_dragon = null
 
 	var town := area == "town"
+	var deep := area == "dungeon_deep"
 	_presentation.set_shader_parameter("dusk", 0.0 if town else 1.0)
-	_env.background_color = Color("#928264") if town else Color("#14202c")
-	_env.ambient_light_color = Color("#d3e0fa") if town else Color("#a2bccd")
-	_env.ambient_light_energy = 0.75 if town else 0.62
-	_env.adjustment_brightness = 1.03 if town else 1.06
-	_env.adjustment_contrast = 1.01
-	_env.adjustment_saturation = 1.02 if town else 0.91
-	_light.rotation_degrees = Vector3(-49, -52, 0) if town else Vector3(-53, -23, 0)
-	_light.light_color = Color("#ffce93") if town else Color("#97bccb")
-	_light.light_energy = 1.06 if town else 0.58
+	_presentation.set_shader_parameter("depth_tint", 1.0 if deep else 0.0)
+	_env.background_color = Color("#adbcbc") if town else (Color("#151229") if deep else Color("#14202c"))
+	_env.ambient_light_color = Color("#c2d4ee") if town else (Color("#afb8d4") if deep else Color("#afc6c7"))
+	_env.ambient_light_energy = 0.81 if town else (0.77 if deep else 0.68)
+	_env.adjustment_brightness = 1.045 if town else 1.07
+	_env.adjustment_contrast = 1.02
+	_env.adjustment_saturation = 0.98 if town else 0.94
+	_env.fog_enabled = true
+	_env.fog_light_color = Color("#b5c6c7") if town else (Color("#40455a") if deep else Color("#4d6465"))
+	_env.fog_density = 0.0011
+	_light.rotation_degrees = Vector3(-41, -47, 0) if town else Vector3(-53, -23, 0)
+	_light.light_color = Color("#ffe1b6") if town else (Color("#a5b7df") if deep else Color("#b9cdc8"))
+	_light.light_energy = 0.96 if town else (0.52 if deep else 0.53)
+	if area in Layout.TRAILS:
+		var palette: Array = Trails.THEMES[area]
+		_presentation.set_shader_parameter("dusk", 0.0)
+		_env.background_color = Color(palette[3])
+		_env.fog_light_color = Color(palette[3])
+		_env.fog_density = 0.0026
+		_env.ambient_light_color = Color("#b6ccdf")
+		_env.ambient_light_energy = 0.58
+		_env.adjustment_brightness = 0.98
+		_light.rotation_degrees = Vector3(-43, -48, 0)
+		_light.light_color = Color(palette[4])
+		_light.light_energy = 0.78
 
 
 func render(state: Dictionary, local_id: String, delta: float) -> void:
@@ -280,9 +349,10 @@ func render(state: Dictionary, local_id: String, delta: float) -> void:
 	if changed:
 		_switch(area, local_pos)
 	_update_party(players, local_id, step)
+	_update_optional_content(state)
 
-	var target := local_pos + Vector3(0, 0, -1.8)
-	var zoom := 19.1 if area == "town" else 21.0
+	var target := local_pos + Vector3(0, 0, -2.6 if area == "dungeon_deep" else -1.8)
+	var zoom := 19.1 if area == "town" else (22.2 if area == "dungeon_deep" else 21.0)
 	var arm := CAMERA_ARM
 	if area == "dungeon":
 		_update_ruins(state, step)
@@ -296,19 +366,50 @@ func render(state: Dictionary, local_id: String, delta: float) -> void:
 			_dragon.queue_free()
 			_dragon = null
 			_ending_time = -1.0
+	elif area in Layout.TRAILS:
+		var wolf: Node3D = _areas[area].get_meta("wolf")
+		_update_monster(wolf, state.get("trail_monsters", {}).get(area, {}), wolf.position, step)
+		zoom = 22.0
 	_look = target if changed else _look.lerp(target, 1.0 - exp(-step * 5.5))
 	_camera.position = _look + arm
 	_camera.look_at(_look + Vector3.UP * 0.35)
 	_camera.size = zoom if changed else lerpf(_camera.size, zoom, 1.0 - exp(-step * 3.3))
 	_update_camera_sway(local_pos, step)
+	_constrain_camera(area)
 	var tracked := local_pos + Vector3.UP * 1.2
 	var entry: Dictionary = _actors.get(local_id, {})
 	if not entry.is_empty():
 		tracked = (entry.node as Node3D).position + Vector3.UP * 1.2
-	_presentation.set_shader_parameter("focus", _camera.unproject_position(tracked) / Vector2(_view.size))
 	_update_scenery(tracked)
 	_update_speech()
 	_update_effects(step)
+
+func _ground_view_rect() -> Rect2:
+	var points := [Vector2.ZERO, Vector2(_view.size.x, 0), Vector2(0, _view.size.y), Vector2(_view.size)]
+	var result := Rect2()
+	for i in points.size():
+		var origin := _camera.project_ray_origin(points[i])
+		var ray := _camera.project_ray_normal(points[i])
+		var hit := origin - ray * (origin.y / ray.y)
+		var point := Vector2(hit.x, hit.z)
+		result = Rect2(point, Vector2.ZERO) if i == 0 else result.expand(point)
+	return result
+
+func _constrain_camera(area: String) -> void:
+	var ground: Rect2 = GROUND_RECTS.get(area, TRAIL_GROUND)
+	ground = ground.grow(-0.3)
+	var visible := _ground_view_rect()
+	var fit := minf(1.0, minf(ground.size.x / visible.size.x, ground.size.y / visible.size.y))
+	if fit < 1.0:
+		_camera.size *= fit
+		visible = _ground_view_rect()
+	var shift := Vector2.ZERO
+	for axis in 2:
+		if visible.position[axis] < ground.position[axis]:
+			shift[axis] = ground.position[axis] - visible.position[axis]
+		elif visible.end[axis] > ground.end[axis]:
+			shift[axis] = ground.end[axis] - visible.end[axis]
+	_camera.position += Vector3(shift.x, 0, shift.y)
 
 
 func _update_camera_sway(local_pos: Vector3, step: float) -> void:
@@ -316,11 +417,33 @@ func _update_camera_sway(local_pos: Vector3, step: float) -> void:
 	_previous_local = local_pos
 	var stride := smoothstep(0.08, 0.75, move / maxf(step, 0.001)) if move < 3.0 and _ending_time < 0.0 else 0.0
 	_sway_weight = lerpf(_sway_weight, stride, 1.0 - exp(-step * 9.0))
-	_sway_phase = fposmod(_sway_phase + step * (6.2 if _running else 4.6), TAU)
-	var right := _camera.basis.x * sin(_sway_phase) * (0.043 if _running else 0.027)
-	var up := _camera.basis.y * sin(_sway_phase * 2.0) * (0.032 if _running else 0.019)
-	_camera_sway = _camera_sway.lerp((right + up) * _sway_weight, 1.0 - exp(-step * 15.0))
+	_sway_run = lerpf(_sway_run, 1.0 if _running else 0.0, 1.0 - exp(-step * 7.0))
+	_sway_phase = fposmod(_sway_phase + step * lerpf(5.6, 8.0, _sway_run), TAU)
+	var right := _camera.basis.x * sin(_sway_phase) * lerpf(0.065, 0.105, _sway_run)
+	var up := _camera.basis.y * sin(_sway_phase * 2.0) * lerpf(0.046, 0.079, _sway_run)
+	_camera_sway = _camera_sway.lerp((right + up) * _sway_weight, 1.0 - exp(-step * 24.0))
 	_camera.position += _camera_sway
+
+
+func _update_optional_content(state: Dictionary) -> void:
+	_hidden_markers.clear()
+	var props = _area_data[_area]
+	for key: String in OPTIONAL_POINTS.get(_area, []):
+		(props.fixtures[key] as Node3D).visible = _optional_content
+		if not _optional_content:
+			_hidden_markers[key] = true
+	var loot: Variant = state.get("loot", {})
+	var area_loot: Variant = loot.get(_area, {}) if loot is Dictionary else {}
+	for key: String in LOOT_POINTS.get(_area, ["trail_chest"] if _area in Layout.TRAILS else []):
+		var taken: bool = area_loot is Dictionary and area_loot.get(key, false) == true
+		var fixture := props.fixtures[key] as Node3D
+		fixture.visible = _optional_content and not taken
+		if not fixture.visible:
+			_hidden_markers[key] = true
+		elif key.begins_with("gem"):
+			var crystal := fixture.get_meta("crystal") as Node3D
+			crystal.rotation.y = _time * 0.62
+			crystal.position.y = 0.72 + sin(_time * 1.9) * 0.12
 
 
 func _update_party(players: Dictionary, local_id: String, step: float) -> void:
@@ -393,15 +516,44 @@ func _known_avatar(id: String) -> String:
 			return id
 	return ""
 
+func monster_screen_position() -> Vector2:
+	if not _areas.has(_area) or not is_instance_valid(_camera):
+		return Vector2.INF
+	var target := _active_monster_node()
+	if not is_instance_valid(target):
+		return Vector2.INF
+	var projected := _camera.unproject_position(target.global_position + Vector3.UP * 1.4) / Vector2(_view.size)
+	return projected * _marker_canvas.size
+
+func monster_action(action: String) -> void:
+	if action == "attack":
+		_monster_attack_pending = true
+	elif action == "hit":
+		_monster_reaction = "idle_hitreact_left"
+		_monster_reaction_time = 0.7
+		var target := _active_monster_node()
+		if is_instance_valid(target):
+			target.set_meta("clip", "")
+
+func _active_monster_node() -> Node3D:
+	if _area == "dungeon":
+		return _monster
+	if _area in Layout.TRAILS and _areas.has(_area):
+		return _areas[_area].get_meta("wolf", null) as Node3D
+	return null
+
 
 func show_action(kind: String, actor: String) -> void:
-	if _area != "dungeon" or not _actors.has(actor) or (kind != "cast" and kind != "attack"):
+	if not _actors.has(actor) or kind not in ["cast", "attack"]:
+		return
+	var target := _active_monster_node()
+	if not is_instance_valid(target):
 		return
 	var spell := kind == "cast"
 	var source := (_actors[actor].node as Node3D).position
-	var towards := source.direction_to(_monster.position)
+	var towards := source.direction_to(target.position)
 	var start := source + Vector3.UP * 1.2 + towards * 0.30
-	var end := _monster.position + Vector3.UP * 1.2 - towards * 0.43
+	var end := target.position + Vector3.UP * (0.8 if _area in Layout.TRAILS else 1.2) - towards * 0.43
 	var effect := Node3D.new()
 	_areas[_area].add_child(effect)
 	var color := Color("#baffea") if spell else Color("#ffe1a0")
@@ -474,16 +626,35 @@ func _place_effect(sprite: Sprite3D, center: Vector3, width: float, spin: float,
 		sprite.modulate.a = opacity
 
 
-func _update_ruins(state: Dictionary, step: float) -> void:
-	var dead := bool(state.get("threat_defeated", false))
-	_monster.visible = true
-	var fallback := Vector3(Layout.MONSTER[0], 0, Layout.MONSTER[1])
-	var pos := _world_pos(state.get("monster"), fallback)
-	var movement := pos - _monster.position
+func _update_monster(wolf: Node3D, monster: Dictionary, fallback: Vector3, step: float, defeated := false) -> void:
+	var dead: bool = defeated or monster.get("dead", false) or monster.get("disabled", false)
+	var pos := _world_pos(monster, fallback)
+	var movement := pos - wolf.position
 	if movement.length_squared() > 0.003 and not dead:
-		_monster.rotation.y = lerp_angle(_monster.rotation.y, atan2(movement.x, movement.z), 1.0 - exp(-step * 8.0))
-	_monster.position = pos if movement.length_squared() > 64.0 else _monster.position.lerp(pos, 1.0 - exp(-step * 9.0))
-	_play(_monster, "death" if dead else ("walk" if movement.length_squared() > 0.003 else "idle"), not dead)
+		wolf.rotation.y = lerp_angle(wolf.rotation.y, atan2(movement.x, movement.z), 1.0 - exp(-step * 8.0))
+	wolf.position = pos if movement.length_squared() > 64.0 else wolf.position.lerp(pos, 1.0 - exp(-step * 9.0))
+	if dead:
+		_monster_attack_pending = false
+		_monster_reaction_time = 0.0
+		_play(wolf, "death", false)
+	elif movement.length_squared() > 0.003:
+		_play(wolf, "walk")
+	else:
+		if _monster_attack_pending:
+			_monster_attack_pending = false
+			_monster_reaction = "attack"
+			_monster_reaction_time = 0.9
+			wolf.set_meta("clip", "")
+		if _monster_reaction_time > 0.0:
+			_monster_reaction_time -= step
+			_play(wolf, _monster_reaction, false)
+		else:
+			_play(wolf, "idle")
+
+
+func _update_ruins(state: Dictionary, step: float) -> void:
+	var fallback := Vector3(Layout.MONSTER[0], 0, Layout.MONSTER[1])
+	_update_monster(_monster, state.get("monster", {}), fallback, step, state.get("threat_defeated", false))
 	var props: Scenery = _area_data["dungeon"]
 	var found := bool(state.get("evidence_found", false))
 	var open := bool(state.get("safe_route_open", false))
@@ -517,7 +688,7 @@ func _update_dragon(step: float) -> void:
 
 
 func _update_scenery(tracked: Vector3) -> void:
-	var props: Scenery = _area_data[_area]
+	var props = _area_data[_area]
 	for entry: Dictionary in props.occluders:
 		var box: AABB = entry.box
 		var item: Node3D = entry.item
@@ -532,7 +703,7 @@ func _update_scenery(tracked: Vector3) -> void:
 		var range_to := Vector2(tracked.x - point.x, tracked.z - point.z).length()
 		var projected := _camera.unproject_position(point + _camera_sway) / Vector2(_view.size)
 		label.position = (projected * _marker_canvas.size - label.size * 0.5).round()
-		label.visible = range_to < 12.0 and (key == "anomaly" or _ending_time < 0.0)
+		label.visible = not _hidden_markers.has(key) and range_to < 12.0 and (key == "anomaly" or _ending_time < 0.0)
 		label.modulate.a = 1.0 - smoothstep(8.0, 12.0, range_to)
 
 
@@ -559,9 +730,10 @@ func _play(item: Node3D, clip: String, looping := true, speed := 1.0) -> void:
 		if candidate != clip and not candidate.ends_with("_" + clip):
 			continue
 		var animation := player.get_animation(name)
-		if looping:
-			animation.loop_mode = Animation.LOOP_LINEAR
+		animation.loop_mode = Animation.LOOP_LINEAR if looping else Animation.LOOP_NONE
 		player.speed_scale = speed
+		if not looping and player.current_animation == name:
+			player.stop()
 		player.play(name, 0.15)
 		item.set_meta("clip", clip)
 		item.set_meta("clip_player", player)

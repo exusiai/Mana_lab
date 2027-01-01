@@ -1,0 +1,14 @@
+services:
+  - type: web
+    runtime: node
+    name: manalab-rooms
+    plan: free
+    branch: feature/multiplayer-playtest
+    rootDir: server
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    buildFilter:
+      paths:
+        - server/**
+        - render.yaml

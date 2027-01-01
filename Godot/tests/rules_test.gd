@@ -11,6 +11,7 @@ func _initialize() -> void:
 	_combat()
 	_turn_order()
 	_failure_and_rescue()
+	_enemy_health_damage()
 	_validation()
 	_running()
 	print("Manalab rules: %d checks, %d failures" % [checks, failures])
@@ -76,7 +77,11 @@ func _running() -> void:
 		and is_equal_approx(R.pos(walk.state.players.a).distance_to(start), 3.0),
 		"one offline run step covers five meters; online rules still walk")
 	if run.has("state"):
-		_check(is_equal_approx(s.players.a.s - run.state.players.a.s, 2.5), "running pays for distance at the original rate")
+		_check(is_equal_approx(s.players.a.s - run.state.players.a.s, 5.0 * C.RUN_COST),
+			"running pays for distance at the original rate")
+	if walk.has("state"):
+		_check(is_equal_approx(s.players.a.s - walk.state.players.a.s, 3.0 * C.MOVE_COST),
+			"online walking uses the reduced rate")
 	move.running = "true"
 	_check(not R.apply(s, "a", move, true).has("state"), "running requires a boolean")
 	move.running = true
@@ -92,9 +97,7 @@ func _running() -> void:
 	s.battle.moved = 0.0
 	s.players.a.s = 0.0
 	run = R.apply(s, "a", move, true)
-	_check(run.has("state") and is_equal_approx(run.state.battle.free, 1.0)
-		and is_equal_approx(R.pos(run.state.players.a).distance_to(R.pos(s.players.a)), 1.0),
-		"exhausted running cannot exceed the original free movement allowance")
+	_check(not run.has("state"), "exhausted players cannot run for free")
 
 func _noncombat() -> void:
 	var s := _enter(["a", "b", "c"])
@@ -136,7 +139,9 @@ func _combat() -> void:
 	var time: float = s.time
 	s = _apply(s, {"kind": "tick", "dt": 0.5})
 	_check(s.time == time, "turn mode ignores real-time regeneration")
-	s = _apply(s, {"kind": "end_turn"})
+	var enemy_turn := R.apply(s, "a", {"kind": "end_turn"})
+	_check(enemy_turn.enemy_action == "attack", "enemy turn reports its attack for presentation")
+	s = enemy_turn.state
 	_check(s.time == time + C.ROUND_SECONDS and s.battle.round == 2, "next round advances six seconds once")
 	s = _apply(s, {"kind": "attack", "part": "body"})
 	_check(s.threat_defeated and s.monster.dead and not s.battle.active, "lethal body threshold ends battle")
@@ -155,14 +160,16 @@ func _turn_order() -> void:
 	_check(s.battle.active and s.battle.actor == "a", "leader starts fixed order")
 	_check(not R.apply(s, "b", {"kind": "move", "dx": 1, "dy": 0, "dt": 0.2}).has("state"),
 		"non-active player cannot move")
-	s = _apply(s, {"kind": "end_turn"})
+	var handoff := R.apply(s, "a", {"kind": "end_turn"})
+	_check(handoff.enemy_action == "", "player handoff does not report an enemy attack")
+	s = handoff.state
 	_check(s.battle.actor == "b" and s.time == 0, "next player acts without world-time advance")
 	s.players.b.s = 0
 	s = _apply(s, {"kind": "move", "dx": 0, "dy": 1, "dt": 0.5}, "b")
-	_check(is_equal_approx(s.battle.free, C.FREE_MOVE) and s.players.b.s == 0
-		and not R.critical(s.players.b), "exhaustion still permits one meter and is not critical")
-	_check(not R.apply(s, "b", {"kind": "move", "dx": 0, "dy": 1, "dt": 0.5}).has("state"),
-		"free travel cannot be repeated")
+	_check(is_equal_approx(s.battle.moved, 3.0) and s.players.b.s == 0
+		and not R.critical(s.players.b), "exhaustion still permits walking and is not critical")
+	s = _apply(s, {"kind": "move", "dx": 0, "dy": 1, "dt": 0.5}, "b")
+	_check(is_equal_approx(s.battle.moved, C.MOVE_LIMIT), "walking remains limited by the turn distance")
 	s = _apply(s, {"kind": "leave"}, "b")
 	_check(s.battle.actor == "c" and not s.players.has("b"), "departing active player hands off the turn")
 
@@ -182,9 +189,14 @@ func _failure_and_rescue() -> void:
 		"failed exploration rolls back evidence, monster and mana")
 	_check(R.critical(s.players.a), "rollback preserves injuries")
 	s = _apply(s, {"kind": "retry"})
+	var stamina_before: float = s.players.a.s
+	var spirit_before: float = s.players.a.m
 	s = _interact(s, "hospital")
-	_check(s.attempt == 2 and not R.critical(s.players.a) and s.players.a.s == 0 and s.players.a.m == 0,
-		"hospital restores caps, not current resources")
+	_check(s.attempt == 2 and s.players.a.hp == s.players.a.hp_max
+		and s.players.a.s == stamina_before and s.players.a.m == spirit_before,
+		"hospital restores health without changing stamina or spirit")
+	s.players.a.s = 0
+	s.players.a.m = 0
 	s = _apply(s, {"kind": "rest"})
 	s = _apply(s, {"kind": "tick", "dt": 1})
 	_check(is_equal_approx(s.players.a.s, 0.4) and is_equal_approx(s.players.a.m, 0.2),
@@ -199,15 +211,29 @@ func _failure_and_rescue() -> void:
 	_check(s.players.a.avatar == "witch" and s.players.a.display_name == "艾瑞希尔", "retry and return to the ruins preserve identity")
 
 	s = _enter(["a", "b"])
-	s.players.b.s_max = 0.0
-	s.players.b.m_max = 0.0
-	s.players.b.s = 0.0
-	s.players.b.m = 0.0
+	s.players.b.hp = 0.0
 	var before: float = s.mana.dungeon.amount
 	s = _apply(s, {"kind": "rescue", "target": "b"})
 	_check(s.players.b.rescued and R.critical(s.players.b)
 		and R.pos(s.players.b).distance_to(R.point("dungeon", "exit")) < 1
 		and s.mana.dungeon.amount == before - 25, "rescue draws mana but does not heal")
+
+func _enemy_health_damage() -> void:
+	var s := R.initial(["a"])
+	s.area = "dungeon"
+	s.players.a.x = s.monster.x
+	s.players.a.y = s.monster.y + 1.0
+	var stamina: float = s.players.a.s
+	var spirit: float = s.players.a.m
+	for turn in 30:
+		R._enemy_turn(s)
+		if s.players.a.hp < s.players.a.hp_max:
+			break
+	_check(s.players.a.hp < s.players.a.hp_max and s.players.a.s == stamina and s.players.a.m == spirit
+		and s.players.a.s_max == s.players.a.s_base and s.players.a.m_max == s.players.a.m_base,
+		"monster damage reduces health without touching stamina, spirit or their caps")
+	s.players.a.hp = 0.0
+	_check(R.critical(s.players.a), "zero health makes the player critical")
 
 func _validation() -> void:
 	var s := R.initial(["a"])
@@ -222,7 +248,7 @@ func _validation() -> void:
 	_check(not R.apply(s, "d", {"kind": "join"}).has("state"), "party size enforced")
 	var p: Dictionary = s.players.a
 	_check(R.action_range(p.attrs, "melee", 100) == Vector2i(10, 16), "weapon proficiency changes bounds")
-	p.x = -4.0
-	p.y = 3.0
+	p.x = -2.6
+	p.y = -0.6
 	s = _apply(s, {"kind": "move", "dx": -1, "dy": 0, "dt": 0.5})
-	_check(s.players.a.x > -5, "movement cannot tunnel through rectangles")
+	_check(s.players.a.x < -2.6 and s.players.a.x > -2.85, "movement cannot tunnel through the fountain")

@@ -40,15 +40,14 @@ const RESOURCE_PER_ATTR := 5.0
 const REGEN_S := 0.2
 const REGEN_M := 0.1
 const REST_FACTOR := 2.0
-const MOVE_COST := 0.5
-const ATTACK_COST := 5.0
+const MOVE_COST := 0.0
+const RUN_COST := 0.5
 const INTERACT_COST := 2.0
 const COST_PRECISION := 10.0
 const DEFENSE_DC := int(DIFFICULTY.normal)
 const MONSTER_DEFENSE_DC := int(DIFFICULTY.normal)
 const PLAYER_ARMOR := 0
-const INJURY_S := [12, 2]
-const INJURY_M := [6, 1]
+const MONSTER_DAMAGE := [12, 2]
 const LEG_PENALTY := 0.5
 const ATTACK_LIMB_PENALTY := 2
 const DISABLED_PARTS := ["left_leg", "right_leg"]
@@ -59,7 +58,8 @@ const PARTS := {
 	"right_leg": {"name": "右腿", "dc": 1, "armor": 0, "lethal": null, "function": "move"},
 	"claw": {"name": "前爪", "dc": 1, "armor": 0, "lethal": null, "function": "attack"},
 }
-const AREA_DENSITY := {"town": 10.0, "dungeon": 15.0}
+const AREA_DENSITY := {"town": 10.0, "dungeon": 15.0, "dungeon_deep": 30.0,
+	"autumn_path": 12.0, "giant_path": 14.0, "giant_valley": 16.0, "white_manor": 11.0}
 const MANA_DRAW_AREA := 1.0
 const THROUGHPUT := 10.0
 const RESCUE_MANA := 25.0
@@ -83,10 +83,11 @@ const QUEST_TRANSITIONS := {
 }
 const ENDING := {"show": 4.0, "fade": 2.0, "title": 3.0}
 
-# P1 defaults only; the demo does not expose trading or containers.
+# P1 uses backpack slots and merchant markup; storage and resale remain reserved.
 const INVENTORY := {"capacity": 12, "stack": 10, "equipment_stack": 1, "burden": 0.5,
 	"storage": 48, "deposit_mana": 5, "deposit_range": 2.0}
 const ECONOMY := {"copper_per_silver": 1000, "copper_per_gold": 1000000, "markup": 0.10, "markdown": 0.10}
+const STARTING_COPPER := 66
 
 static func quote_copper(price: int, merchant_sells: bool) -> int:
 	var rate: float = 1.0 + ECONOMY.markup if merchant_sells else 1.0 - ECONOMY.markdown

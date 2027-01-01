@@ -8,6 +8,7 @@ const Roster = preload("res://world/roster.gd")
 class WorldSpy extends Node3D:
 	var dialogue := PackedStringArray()
 	var effects: Array[Array] = []
+	var monster_actions := PackedStringArray()
 	var running := false
 	var renders := 0
 
@@ -22,6 +23,9 @@ class WorldSpy extends Node3D:
 
 	func show_action(kind: String, actor: String) -> void:
 		effects.append([kind, actor])
+
+	func monster_action(kind: String) -> void:
+		monster_actions.append(kind)
 
 class TestGame extends "res://game/main.gd":
 	func _load_world() -> void:
@@ -99,26 +103,66 @@ func _run() -> void:
 	_tap(KEY_ENTER)
 	await process_frame
 	_check(creation.creator.visible and not creation.intro.visible, "Enter opens character creation")
-	_check(creation.preview_camera.position.z > 0.0, "preview camera faces the roster from its front")
+	_check(creation.preview is TextureRect and creation.preview.stretch_mode == TextureRect.STRETCH_KEEP_ASPECT_CENTERED,
+		"creation displays an uncropped portrait instead of a 3D viewport")
 	await _shot("creation-roster")
 
-	var gender_counts := {"男": 0, "女": 0}
+	var expected := {
+		"adventurer_m": ["redmale", "男", "res://world/assets/characters/redmale.glb"],
+		"farmer": ["bluemale", "男", "res://world/assets/characters/bluemale.glb"],
+		"adventurer_f": ["purple", "女", "res://world/assets/characters/purple.glb"],
+		"medieval": ["cyan", "女", "res://world/assets/characters/cyan.glb"],
+		"witch": ["witch", "女", "res://world/assets/women/Witch_rigged.glb"],
+	}
 	var ids := {}
 	var models := {}
+	var portraits := {}
+	var stage := Node3D.new()
+	root.add_child(stage)
+	_check(Roster.OPTIONS.size() == 5, "exactly five characters are available")
 	for i in Roster.OPTIONS.size():
 		var entry: Dictionary = Roster.OPTIONS[i]
-		gender_counts[entry.gender] += 1
 		ids[entry.id] = true
 		models[entry.model] = true
+		portraits[entry.portrait] = true
+		var identity: Array = expected.get(entry.id, [])
 		_check(creation.selected == i and creation.name_edit.placeholder_text == entry.name
-			and entry.model.ends_with(".glb") and ResourceLoader.exists(entry.model)
-			and is_instance_valid(creation.preview_actor)
-			and not creation.preview_actor.find_children("*", "MeshInstance3D", true, false).is_empty(),
-			"keyboard selects each distinct GLB with its readable roster name: " + entry.name)
+			and identity.size() == 3 and entry.gender == identity[1] and entry.model == identity[2]
+			and entry.portrait.ends_with("/%s.jpeg" % identity[0])
+			and creation.preview.texture != null and creation.preview.texture.resource_path == entry.portrait
+			and entry.model.ends_with(".glb") and ResourceLoader.exists(entry.model),
+			"keyboard selects the matching portrait and model: " + entry.name)
+		var active := 0
+		for button: Button in creation._role_buttons:
+			active += int(button.button_pressed)
+		_check(active == 1 and creation._role_buttons[i].button_pressed,
+			"only the current character is highlighted: " + entry.name)
+		var actor := Roster.create_actor(stage, entry.id, 2.0)
+		var rig := actor.find_child("Skeleton3D", true, false) as Skeleton3D
+		var player := actor.find_child("CharacterAnimation", true, false) as AnimationPlayer
+		var meshes := actor.find_children("*", "MeshInstance3D", true, false)
+		_check(rig != null and player != null and not meshes.is_empty() and (meshes[0] as MeshInstance3D).skin != null,
+			"selected character has a skinned model and animation player: " + entry.name)
+		if rig and player:
+			var leg := rig.find_bone("UpperLeg.L")
+			_check(leg >= 0, "character has a left leg bone: " + entry.name)
+			for state in [[false, false, "Idle"], [true, false, "Walk"], [true, true, "Run"]]:
+				Roster.animate(actor, state[0], state[1], 0.1)
+				_check(player.current_animation == state[2] and player.get_animation(state[2]).loop_mode == Animation.LOOP_LINEAR,
+					"character switches to looping " + state[2] + ": " + entry.name)
+				if leg >= 0 and state[0]:
+					player.stop()
+					player.play(state[2])
+					player.seek(0.0, true)
+					var start := rig.get_bone_pose_rotation(leg)
+					player.seek(player.get_animation(state[2]).length * 0.25, true)
+					_check(start.angle_to(rig.get_bone_pose_rotation(leg)) > 0.05,
+						"character leg moves during " + state[2] + ": " + entry.name)
+		actor.free()
 		_tap(KEY_RIGHT)
-	_check(gender_counts["男"] == gender_counts["女"] and gender_counts["男"] >= 2
-		and models.size() == Roster.OPTIONS.size() and ids.size() == Roster.OPTIONS.size(),
-		"roster is gender balanced and no two placeholders reuse one model")
+	stage.free()
+	_check(models.size() == 5 and portraits.size() == 5 and ids.size() == 5,
+		"all five characters have distinct IDs, models and portraits")
 	root.size = Vector2i(640, 400)
 	await process_frame
 	await process_frame
@@ -184,6 +228,8 @@ func _run() -> void:
 	game._action({"kind": "cast"})
 	_check(game.state.battle.acted and (capture or spy.effects == [["cast", "local"]]),
 		"world effects only fire after successful actions, with the acting player ID")
+	_check(capture or spy.monster_actions == PackedStringArray(["hit"]),
+		"a successful spell impact dispatches the monster hit reaction")
 	_place(game, R.pos(game.state.monster) + Vector2(0, 1.0))
 	game.state.battle.acted = false
 	game._action({"kind": "attack"})

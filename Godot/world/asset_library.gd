@@ -90,32 +90,41 @@ func tint(item: Node3D, color: Color, glow := 0.0) -> void:
 			shape.set_surface_override_material(i, _styled[key])
 
 
-func tiles(parent: Node3D, key: String, placements: Array, color: Color, replace_color := false) -> void:
+func tiles(parent: Node3D, key: String, placements: Array, color: Color, replace_color := false,
+		override: Material = null, capture_transforms := false) -> void:
 	measure(key)
 	for part in _parts[key]:
 		var mesh: Mesh = part[0]
 		var part_transform: Transform3D = part[1]
-		var copy := mesh.duplicate() as Mesh
-		for surface in copy.get_surface_count():
-			var original := copy.surface_get_material(surface) as BaseMaterial3D
-			if original:
-				var material := original.duplicate() as BaseMaterial3D
-				if replace_color:
-					material.albedo_texture = null
-					material.albedo_color = color
-				else:
-					material.albedo_color *= color
-				material.roughness = 0.95
-				material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
-				copy.surface_set_material(surface, material)
+		if override == null:
+			mesh = mesh.duplicate() as Mesh
+			for surface in mesh.get_surface_count():
+				var original := mesh.surface_get_material(surface) as BaseMaterial3D
+				if original:
+					var material := original.duplicate() as BaseMaterial3D
+					if replace_color:
+						material.albedo_texture = null
+						material.albedo_color = color
+					else:
+						material.albedo_color *= color
+					material.roughness = 0.95
+					material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+					mesh.surface_set_material(surface, material)
 		var batch := MultiMesh.new()
 		batch.transform_format = MultiMesh.TRANSFORM_3D
-		batch.mesh = copy
+		batch.mesh = mesh
 		batch.instance_count = placements.size()
+		var transforms: Array[Transform3D] = []
 		for i in placements.size():
 			var row: Array = placements[i]
-			batch.set_instance_transform(i, _placement(key, row[0], row[1], row[2], false) * part_transform)
+			var transform := _placement(key, row[0], row[1], row[2], false) * part_transform
+			batch.set_instance_transform(i, transform)
+			if capture_transforms:
+				transforms.append(transform)
 		var item := MultiMeshInstance3D.new()
 		item.multimesh = batch
+		if capture_transforms:
+			item.set_meta("transforms", transforms)
+		item.material_override = override
 		item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(item)

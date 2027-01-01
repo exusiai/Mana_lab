@@ -3,6 +3,8 @@ extends CanvasLayer
 signal confirmed(avatar: String, display_name: String)
 
 const Roster = preload("res://world/roster.gd")
+const C = preload("res://game/config.gd")
+const TouchRouter = preload("res://game/touch_router.gd")
 const IVORY := Color("#f2e6cf")
 const GOLD := Color("#e7bd79")
 const MUTED := Color("#b4c4c8")
@@ -14,17 +16,18 @@ var creator: Control
 var enter_button: Button
 var confirm_button: Button
 var name_edit: LineEdit
-var preview: SubViewport
-var preview_camera: Camera3D
-var preview_actor: Node3D
+var preview: TextureRect
 var selected := 0
-var _stage: Node3D
 var _role_title: Label
 var _role_description: Label
 var _role_counter: Label
 var _role_buttons: Array[Button] = []
 var _shell: MarginContainer
 var _theme: Theme
+var _touch_enabled := false
+var _input_help: Label
+var _guide_scroll: ScrollContainer
+var _name_actions: BoxContainer
 
 func _ready() -> void:
 	layer = 10
@@ -40,16 +43,20 @@ func _ready() -> void:
 	backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	add_child(backdrop)
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_guide_scroll = ScrollContainer.new()
+	_guide_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	backdrop.add_child(_guide_scroll)
 	var center := CenterContainer.new()
-	backdrop.add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_guide_scroll.add_child(center)
 	_shell = MarginContainer.new()
 	_shell.theme = _theme
 	center.add_child(_shell)
 	_make_intro()
 	_make_creator()
 	get_viewport().size_changed.connect(_resize)
-	_resize()
+	refresh_layout()
 	enter_button.grab_focus.call_deferred()
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -81,20 +88,48 @@ func _resize() -> void:
 	var width := logical.x
 	intro.custom_minimum_size.x = minf(680.0, width - 32.0)
 	creator.custom_minimum_size.x = minf(1000.0, width - 24.0)
-	var zoom := lerpf(1.16, 1.0, clampf((get_window().size.x - 640.0) / 260.0, 0.0, 1.0))
+	var window_size := TouchRouter.surface_size(get_window())
+	var target := TouchRouter.target_size(_guide_scroll, 136.0)
+	for control in _shell.find_children("*", "Button", true, false):
+		if _touch_enabled:
+			control.custom_minimum_size.y = target
+	if _touch_enabled:
+		name_edit.custom_minimum_size.y = target
+	_name_actions.vertical = not _touch_enabled
+	_input_help.text = "左侧摇杆移动 · 奔跑开关 · 右侧按钮交互。建议横屏游玩。" if _touch_enabled else \
+		"WASD / 方向键移动 · 按住 Shift 奔跑 · E 交互"
+	var zoom := 1.0 if _touch_enabled else lerpf(1.16, 1.0, clampf((window_size.x - 640.0) / 260.0, 0.0, 1.0))
 	zoom = minf(zoom, width / (creator.custom_minimum_size.x + 24.0))
-	transform = Transform2D(0.0, Vector2.ONE * zoom, 0.0, logical * (0.5 * (1.0 - zoom)))
+	transform = Transform2D(0.0, Vector2.ONE * zoom, 0.0, Vector2.ZERO)
+	_guide_scroll.size = logical / zoom
+
+func set_touch_enabled(value: bool) -> void:
+	_touch_enabled = value
+	refresh_layout()
+
+func refresh_layout() -> void:
+	_resize()
+	if OS.has_feature("web"):
+		_resize.call_deferred()
+
+func touch_layers() -> Array:
+	return [_guide_scroll] if visible else []
 
 func _make_intro() -> void:
 	var card := _panel(_shell, "#14232e", "#62716c", 28, 24)
 	intro = card
-	var stack := _stack(card, 13)
+	var stack := _stack(card, 10)
 	_label(stack, "M A N A L A B   /   行 旅 协 会", 14, GOLD)
 	_label(stack, "低语魔力遗迹", 44, IVORY)
 	_label(stack, "序章  /  闻风镇", 19, TEAL)
 	_rule(stack)
 	_label(stack, "北境石廊失去了回声，采集队只送回一封残信。你循着线索来到闻风镇，行旅协会的维斯佩尔正在中央广场等你。", 19, IVORY, true)
-	_label(stack, "WASD / 方向键移动   ·   按住 Shift 奔跑   ·   E 交互", 15, MUTED, true)
+	_label(stack, "回合与消耗", 16, GOLD)
+	_label(stack, "战斗每轮 %.0f 秒；你的回合可移动至多 %.0f 米并做 1 次主要行动。步行不消耗体力，奔跑每米消耗 %.1f（负重会增加消耗）。" % [
+		C.ROUND_SECONDS, C.MOVE_LIMIT, C.RUN_COST], 16, IVORY, true)
+	_label(stack, "近战不消耗体力；牵风式消耗 %.0f 精神和 %.0f 环境 Mana。怪物攻击减少生命；生命可用药剂或在医院恢复。" % [
+		C.SPELL.mental, C.SPELL.mana], 16, IVORY, true)
+	_input_help = _label(stack, "", 15, MUTED, true)
 	enter_button = _button(stack, "创建旅人   ›", _open_creator, true)
 	_label(stack, "离线旅程 · 无需账号或网络", 13, MUTED)
 
@@ -103,8 +138,13 @@ func _make_creator() -> void:
 	creator = card
 	creator.hide()
 	var stack := _stack(card, 9)
-	_label(stack, "M A N A L A B   /   旅 人 登 记   /   01", 13, GOLD)
-	_label(stack, "选择你的旅人", 31, IVORY)
+	var header := HBoxContainer.new()
+	stack.add_child(header)
+	var heading := _stack(header, 4)
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_label(heading, "M A N A L A B   /   旅 人 登 记   /   01", 13, GOLD)
+	_label(heading, "选择你的旅人", 31, IVORY)
+	_button(header, "‹  返回序章", _go_back)
 	_rule(stack)
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 16)
@@ -137,83 +177,55 @@ func _make_creator() -> void:
 		choice.tooltip_text = option.description
 		_role_buttons.append(choice)
 	_label(form, "登记姓名", 17, GOLD)
+	_name_actions = BoxContainer.new()
+	_name_actions.add_theme_constant_override("separation", 8)
+	form.add_child(_name_actions)
 	name_edit = LineEdit.new()
 	name_edit.add_theme_font_size_override("font_size", 18)
 	name_edit.max_length = 12
 	name_edit.custom_minimum_size.y = 38
+	name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_edit.text_submitted.connect(func(_text: String): _embark())
-	form.add_child(name_edit)
+	_name_actions.add_child(name_edit)
+	confirm_button = _button(_name_actions, "确认出发   ›", _embark, true)
+	confirm_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_label(form, "姓名最多 12 个字符；留空使用名册姓名。", 13, MUTED, true)
-	confirm_button = _button(form, "确认出发   ›", _embark, true)
 	_label(form, "方向键切换外观   ·   Tab 切换焦点", 13, MUTED, true)
-	_button(stack, "‹  返回序章", _go_back)
 
 func _make_preview(parent: Control) -> void:
-	var surface := SubViewportContainer.new()
-	surface.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	surface.stretch = true
-	surface.custom_minimum_size = Vector2(210, 310)
-	surface.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	parent.add_child(surface)
-	preview = SubViewport.new()
-	preview.own_world_3d = true
-	preview.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
-	preview.msaa_3d = Viewport.MSAA_4X
-	surface.add_child(preview)
-	_stage = Node3D.new()
-	preview.add_child(_stage)
-	var atmosphere := WorldEnvironment.new()
-	var environment := Environment.new()
-	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color("#28424b")
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color("#edf4ff")
-	environment.ambient_light_energy = 0.85
-	atmosphere.environment = environment
-	_stage.add_child(atmosphere)
-	_preview_light(Vector3(2.7, 3.4, 4.5), Color("#fff1d5"), 1.35)
-	_preview_light(Vector3(-3.4, 2.0, 2.4), Color("#c9e9ff"), 0.65)
-	_preview_light(Vector3(-1.5, 3.6, -3.1), Color("#b4ffdc"), 0.8)
-	preview_camera = Camera3D.new()
-	preview_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	preview_camera.size = 2.18
-	_stage.add_child(preview_camera)
-	preview_camera.position = Vector3(0.0, 1.04, 4.8)
-	preview_camera.look_at(Vector3(0.0, 0.9, 0.0))
-	preview_camera.make_current()
-
-func _preview_light(from: Vector3, tint: Color, energy: float) -> void:
-	var light := DirectionalLight3D.new()
-	light.light_color = tint
-	light.light_energy = energy
-	_stage.add_child(light)
-	light.position = from
-	light.look_at(Vector3(0.0, 0.95, 0.0))
+	preview = TextureRect.new()
+	preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	preview.custom_minimum_size = Vector2(210, 310)
+	preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	parent.add_child(preview)
 
 func _select(index: int) -> void:
-	if index == selected and is_instance_valid(preview_actor):
+	if index == selected and preview.texture:
 		return
 	selected = index
 	var option: Dictionary = OPTIONS[selected]
-	_role_buttons[selected].set_pressed_no_signal(true)
-	_role_counter.text = "✦   正面预览   /   %02d  ―  %02d" % [selected + 1, OPTIONS.size()]
+	for i in _role_buttons.size():
+		_role_buttons[i].set_pressed_no_signal(i == selected)
+	_role_counter.text = "✦   角色立绘   /   %02d  ―  %02d" % [selected + 1, OPTIONS.size()]
 	_role_title.text = "%s  /  %s" % [option.name, option.gender]
 	_role_description.text = option.description
 	name_edit.placeholder_text = option.name
-	if is_instance_valid(preview_actor):
-		preview_actor.free()
-	preview_actor = Roster.create_actor(_stage, option.id, 1.8)
+	preview.texture = load(option.portrait) as Texture2D
 
 func _open_creator() -> void:
 	intro.hide()
 	creator.show()
-	if not is_instance_valid(preview_actor):
+	_guide_scroll.set_deferred("scroll_vertical", 0)
+	if not preview.texture:
 		_select(selected)
 	_role_buttons[selected].grab_focus()
 
 func _go_back() -> void:
 	creator.hide()
 	intro.show()
+	_guide_scroll.set_deferred("scroll_vertical", 0)
 	enter_button.grab_focus()
 
 func _embark() -> void:
@@ -225,10 +237,6 @@ func _embark() -> void:
 
 func _make_theme() -> Theme:
 	var theme := Theme.new()
-	var font := SystemFont.new()
-	font.font_names = PackedStringArray(["Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC",
-		"PingFang SC", "WenQuanYi Micro Hei", "SimHei"])
-	theme.default_font = font
 	theme.default_font_size = 16
 	theme.set_color("font_color", "Button", IVORY)
 	theme.set_color("font_pressed_color", "Button", Color("#fff1c9"))
