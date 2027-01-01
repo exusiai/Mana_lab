@@ -2,10 +2,10 @@
 
 ## 2027-01-01 · 联机试玩部署准备
 
-- 在 `feature/multiplayer-playtest` 保留现有未提交玩法及联机改动；服务进程默认监听 `0.0.0.0`，可通过 `HOST=127.0.0.1` 限制为本机，并新增 Render Blueprint 与远程试玩检查表。尚未部署或发布。
-- Node 7 项测试、Godot 37 项联机检查、95 项碰撞及 4 项移动一致性检查、离线回归、无头启动、Unity 95 项测试和 Web 导出通过；全新导入首次启动记录了字体缓存尚未生成的错误，导入后再次启动无该错误。实体手机与公网联机尚未验证。
+- 在 `feature/multiplayer-playtest` 保留现有玩法及联机实现；服务进程默认监听 `0.0.0.0`，可通过 `HOST=127.0.0.1` 限制为本机，并新增 Render Blueprint 与远程试玩检查表。Node 服务已部署至 Render，健康检查正常。
+- Godot 4.5.1 的离线回归、无头启动和 Web 导出通过；本轮 8 组 Godot 规则、HUD、移动端 UI、创角、战斗演出、背包、林间路线及模型动作检查均通过。实体手机上的软键盘和公网多人试玩尚未实测。
 - 用户确认角色模型和立绘可在本项目中非商业再分发，具体许可条款尚未独立核验；试玩提交仅包含运行所需文件，保留其他本地素材不提交。
-- 新增 Godot 4.5.1 Web 导出与 GitHub Pages 部署 workflow；Actions run #5 构建和部署均成功，公开试玩页为 https://exusiai.github.io/Mana_lab/，页面、`index.js`、`index.pck` 与 `index.wasm` 均返回 HTTP 200。Render `/health` 返回 `{"status":"ok","protocolVersion":2}`；实体手机与公网多客户端联机尚未验证。
+- 新增 Godot 4.5.1 Web 导出与 GitHub Pages 部署 workflow；run #6 已成功重建并部署移动端修复，试玩页 https://exusiai.github.io/Mana_lab/ 及 `index.js`、`index.pck`、`index.wasm` 均返回 HTTP 200。Web 导出开启触屏虚拟键盘；离线战斗新增怪物累计生命和可见血条，保留部位受限与击倒规则。Render `/health` 返回 `{"status":"ok","protocolVersion":2}`。
 
 ## 2027-01-01 · 跨聊天整合试玩
 
