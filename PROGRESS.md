@@ -5,7 +5,7 @@
 - 在 `feature/multiplayer-playtest` 保留现有未提交玩法及联机改动；服务进程默认监听 `0.0.0.0`，可通过 `HOST=127.0.0.1` 限制为本机，并新增 Render Blueprint 与远程试玩检查表。尚未部署或发布。
 - Node 7 项测试、Godot 37 项联机检查、95 项碰撞及 4 项移动一致性检查、离线回归、无头启动、Unity 95 项测试和 Web 导出通过；全新导入首次启动记录了字体缓存尚未生成的错误，导入后再次启动无该错误。实体手机与公网联机尚未验证。
 - 用户确认角色模型和立绘可在本项目中非商业再分发，具体许可条款尚未独立核验；试玩提交仅包含运行所需文件，保留其他本地素材不提交。
-- 新增 Godot 4.5.1 Web 导出与 GitHub Pages 部署 workflow；首次运行前需在 GitHub 仓库设置 Pages source 为 GitHub Actions。首次在线 workflow 尚待验证。
+- 新增 Godot 4.5.1 Web 导出与 GitHub Pages 部署 workflow；用户已将 Pages source 切换到 GitHub Actions，正在重新验证首次在线部署。
 
 ## 2027-01-01 · 跨聊天整合试玩
 
