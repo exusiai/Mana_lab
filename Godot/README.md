@@ -23,7 +23,7 @@ python -m http.server 8065 --bind 127.0.0.1 --directory .\Builds\ManalabWeb
 
 电脑打开 `http://127.0.0.1:8065/`；手机访问则把完整目录部署到静态 HTTPS 主机，用支持 WebGL 2 的浏览器横屏打开。初次加载需下载资源。Web 预设为单线程，不要求 COOP/COEP 响应头。横屏时用左侧摇杆移动，右侧按钮交互、战斗或切换奔跑。
 
-本仓库在 `feature/multiplayer-playtest` 配置了 GitHub Actions：Godot 项目更新后自动导出并发布到 GitHub Pages，导出包作为 Pages artifact 发布，不提交到 Git（当前 `index.pck` 超过 GitHub 单文件限制）。首次发布前，在仓库 **Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**。若首次运行在 Pages 配置步骤失败，启用 Pages 后到 **Actions** 打开该次运行并选择 **Re-run all jobs**；或者推送 Godot 项目改动触发新构建。等 build 和 deploy 均成功后，使用部署摘要给出的 HTTPS 页面地址。联机大厅仍需填写 `wss://mana-lab.onrender.com`；离线模式不依赖服务器。
+本仓库在 `feature/multiplayer-playtest` 配置了 GitHub Actions：Godot 项目更新后自动导出并发布到 GitHub Pages，导出包作为 Pages artifact 发布，不提交到 Git（当前 `index.pck` 超过 GitHub 单文件限制）。首次发布前，在仓库 **Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**，并确保 `github-pages` Environment 的 Deployment branches and tags 允许 `feature/multiplayer-playtest`。若部署被分支保护规则拒绝，添加该分支后重跑失败的 jobs。等 build 和 deploy 均成功后，使用部署摘要给出的 HTTPS 页面地址。联机大厅仍需填写 `wss://mana-lab.onrender.com`；离线模式不依赖服务器。
 
 ## 从镇上出发
 
