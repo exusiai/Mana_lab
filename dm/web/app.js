@@ -41,6 +41,7 @@ const paths = {
   quest: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 9h6m-6 4h6m-6 4h4"/>',
   shop: '<path d="M3 10h18l-2-6H5zM5 10v11h14V10M9 21v-7h6v7"/>',
   event: '<path d="M5 4h14v16H5zM8 8h8m-8 4h8m-8 4h5"/>',
+  actions: '<path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/>',
   chat: '<path d="M4 5h16v11H9l-5 4z"/>',
   group: '<circle cx="9" cy="8" r="3"/><path d="M2 20c0-4 3-7 7-7s7 3 7 7m1-15a3 3 0 0 1 0 6m1 3c3 1 4 3 4 6"/>',
@@ -123,12 +124,12 @@ el('menu').onclick = () => side(el('sidebar').hidden);
 el('close-side').onclick = el('side-backdrop').onclick = () => side(false);
 
 const tools = [
-  ['actions', '行动'], ['person', '角色'], ['bag', '背包'], ['quest', '委托'],
-  ['shop', '商店'], ['event', '事件'], ['settings', '设置'],
+  ['person', '角色'], ['bag', '背包'], ['quest', '委托'],
+  ['shop', '商店'], ['event', '事件'], ['actions', '行动'], ['settings', '设置'],
 ];
 for (const [name, label] of tools) {
   const b = button('', () => openSheet(name), 'tool');
-  const i = node('i'); i.innerHTML = icon(name === 'actions' ? 'event' : name);
+  const i = node('i'); i.innerHTML = icon(name);
   b.append(i, node('span', label)); el('plus-menu').append(b);
 }
 function closePlus() {
@@ -181,17 +182,32 @@ function resource(parent, label, value, max) {
 }
 function availableActions(body, state) {
   const t = state.town;
-  for (const l of t.locations.filter(l => l.id !== t.location)) action(body, '前往' + l.name);
-  action(body, '观察周围');
-  if (state.character.spirit >= 2) action(body, '进行观察判定');
-  if (t.location === 'shop') body.append(button('查看商店', () => openSheet('shop')));
-  if (t.location === t.npc.location) action(body, '与' + t.npc.name + '交谈');
-  if (t.location === 'guild') {
-    if (t.questStatus === 'undiscovered') action(body, '了解委托');
-    if (t.questStatus === 'available') action(body, '接受委托');
-    if (t.questStatus === 'investigated') action(body, '交付委托');
+  function group(label, fill) {
+    const section = node('section', undefined, 'action-group');
+    section.append(node('h3', label));
+    fill(section);
+    body.append(section);
   }
-  if (t.location === 'ruins' && t.questStatus === 'active') action(body, '调查石碑');
+  const destinations = t.locations.filter(l => l.id !== t.location);
+  if (destinations.length) group('移动', section => {
+    for (const l of destinations) action(section, '前往' + l.name);
+  });
+  group('观察', section => {
+    action(section, '观察周围');
+    if (state.character.spirit >= 2) action(section, '进行观察判定');
+  });
+  if (t.location === t.npc.location) group('交谈', section => action(section, '与' + t.npc.name + '交谈'));
+  if (t.location === 'shop') group('交易', section =>
+    section.append(button('查看商店', () => openSheet('shop'))));
+  if (t.location === 'guild') {
+    if (['undiscovered', 'available', 'investigated'].includes(t.questStatus)) group('委托', section => {
+      if (t.questStatus === 'undiscovered') action(section, '了解委托');
+      if (t.questStatus === 'available') action(section, '接受委托');
+      if (t.questStatus === 'investigated') action(section, '交付委托');
+    });
+  }
+  if (t.location === 'ruins' && t.questStatus === 'active')
+    group('调查', section => action(section, '调查石碑'));
 }
 function openSheet(name) {
   sheetName = name;

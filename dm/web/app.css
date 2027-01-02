@@ -97,6 +97,9 @@ textarea{flex:1;min-width:0;resize:none;max-height:140px;border:0;background:tra
 .resource progress{width:100%;height:10px;accent-color:var(--accent)}
 .attributes>div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:7px 0}
 .sheet-content h3{margin:8px 0 0;font:600 18px Georgia,"Songti SC",serif}
+.action-group{display:flex;flex-direction:column;gap:7px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.action-group:last-child{border-bottom:0}
+.action-group h3{font:650 12px/1.5 system-ui,sans-serif;color:var(--muted);letter-spacing:.08em}
 .inventory-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .inventory-cell{min-height:65px;display:flex;flex-direction:column;justify-content:center;align-items:center;overflow-wrap:anywhere;border:1px solid #b8c2a8;background:var(--soft);border-radius:7px;padding:6px;text-align:center;font-size:13px}
 .inventory-cell.empty{background:var(--bg);border-style:dashed;color:var(--muted)}
