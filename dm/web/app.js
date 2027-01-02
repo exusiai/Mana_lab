@@ -76,6 +76,22 @@ function drawLog() {
   el('chat-title').textContent = channel.name;
   log.scrollTop = log.scrollHeight;
 }
+function drawStatus() {
+  if (!state) return;
+  const location = state.town.locations.find(l => l.id === state.town.location);
+  const quest = { available: '可接取', active: '进行中', investigated: '待交付', completed: '已完成' };
+  for (const [id, symbol, label, panel] of [
+    ['status-location', 'map', location?.name || '地点', 'map'],
+    ['status-character', 'person', `精神 ${state.character.spirit}/${state.character.spiritMax}`, 'person'],
+    ['status-quest', 'quest', `委托 · ${quest[state.town.questStatus] || '未知'}`, 'quest'],
+  ]) {
+    const chip = el(id);
+    chip.innerHTML = icon(symbol);
+    chip.append(node('span', label));
+    chip.onclick = () => openSheet(panel);
+  }
+  el('table-status').hidden = false;
+}
 function appendMessage(role, text, persist = true) {
   const item = node('div', undefined, 'message ' + role);
   if (role !== 'system') item.append(node('span', role === 'player' ? '你' : '主持人', 'author'));
@@ -144,11 +160,12 @@ function sheet(title) {
   return el('sheet-content');
 }
 function row(parent, text) { parent.append(node('div', text, 'row')); }
-function prepare(text) {
+function perform(text) {
+  if (busy) return;
   closeSheet(); active = 'dm'; drawLog();
-  el('input').value = text; resizeInput(); el('input').focus();
+  void submitAction(text);
 }
-function action(parent, text) { parent.append(button('编辑行动 · ' + text, () => prepare(text))); }
+function action(parent, text) { parent.append(button(text, () => perform(text))); }
 function openSheet(name) {
   sheetName = name;
   const label = tools.find(t => t[0] === name)?.[1] || '聊天';
@@ -180,9 +197,9 @@ function openSheet(name) {
     qty.type = 'number'; qty.min = '1'; qty.max = '99'; qty.value = '1';
     const itemLabel = node('label', '物品'), qtyLabel = node('label', '数量');
     itemLabel.append(select); qtyLabel.append(qty); body.append(itemLabel, qtyLabel);
-    body.append(button('填写购买行动', () => {
+    body.append(button('购买', () => {
       const n = Number(qty.value);
-      if (Number.isInteger(n) && n > 0 && n <= 99) prepare(`我想买 ${n} 个${select.value}`);
+      if (Number.isInteger(n) && n > 0 && n <= 99) perform(`我想买 ${n} 个${select.value}`);
     }, 'primary'));
   } else if (name === 'event') {
     if (!state.events.length) row(body, '暂无事件。');
@@ -192,7 +209,7 @@ function openSheet(name) {
     if (api.reset) body.append(button('重新开始试玩', async () => {
       if (!confirm('清除本设备的试玩进度和聊天记录？')) return;
       try {
-        state = await api.reset(); channels = [defaultChannel()]; active = 'dm'; saveChats(); closeSheet(); drawLog();
+        state = await api.reset(); channels = [defaultChannel()]; active = 'dm'; saveChats(); closeSheet(); drawLog(); drawStatus();
       } catch (error) { row(body, error.message); }
     }));
   }
@@ -234,18 +251,23 @@ el('form').addEventListener('submit', async e => {
   e.preventDefault();
   const text = el('input').value.trim();
   if (!text || busy) return;
-  busy = true; el('send').disabled = true; el('input').value = ''; resizeInput(); closePlus();
+  el('input').value = ''; resizeInput();
+  await submitAction(text);
+});
+async function submitAction(text) {
+  if (busy) return;
+  busy = true; el('send').disabled = true; closePlus();
   const channelId = active;
   appendMessage('player', text);
   try {
     if (channelId === 'dm') {
-      const data = await api.act(text); state = data.state;
+      const data = await api.act(text); state = data.state; drawStatus();
       if (active === channelId) { appendMessage('dm', data.narration); if (data.narrationWarning) appendMessage('system', data.narrationWarning); }
       else { const ch = channels.find(c => c.id === channelId); ch.messages.push({ role: 'dm', text: data.narration }); saveChats(); }
     }
   } catch (error) { if (active === channelId) appendMessage('system', error.message); }
   finally { busy = false; el('send').disabled = false; }
-});
+}
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { closeSheet(); closePlus(); side(false); }
 });
@@ -253,4 +275,4 @@ document.addEventListener('click', e => {
   if (!el('plus-menu').hidden && !e.target.closest('.compose-area')) closePlus();
 });
 drawLog();
-api.state().then(s => { state = s; }).catch(error => appendMessage('system', error.message));
+api.state().then(s => { state = s; drawStatus(); }).catch(error => appendMessage('system', error.message));
