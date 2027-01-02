@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -39,6 +39,8 @@ test('built Pages client plays without a backend', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'manalab-pages-'));
   try {
     execFileSync(process.execPath, [fileURLToPath(new URL('../scripts/build-pages.js', import.meta.url)), dir]);
+    assert.match(readFileSync(join(dir, 'scene.svg'), 'utf8'), /<svg/);
+    assert.match(readFileSync(join(dir, 'index.html'), 'utf8'), /scene-card/);
     writeFileSync(join(dir, 'package.json'), '{"type":"module"}');
     globalThis.localStorage = memoryStorage();
     const { api } = await import(pathToFileURL(join(dir, 'client.js')).href);

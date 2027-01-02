@@ -3,12 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#f7f6f2">
+<meta name="theme-color" content="#1e2b23">
 <title>Manalab DM</title>
 <link rel="stylesheet" href="./app.css">
 </head>
 <body>
 <div class="app">
+  <header class="topbar">
+    <button id="menu" class="icon-button" aria-label="展开聊天列表" aria-expanded="false"></button>
+    <div class="brand-mark" aria-hidden="true">M</div>
+    <div class="heading"><strong>Manalab<span class="brand-period">.</span></strong><span id="mode"></span></div>
+    <span class="table-badge">本地桌面</span>
+    <button id="details" class="icon-button" aria-label="查看角色与城镇"></button>
+  </header>
+  <div class="workspace">
   <aside id="sidebar" class="sidebar" aria-label="聊天列表" hidden>
     <div class="side-head"><strong>聊天</strong><button id="close-side" class="icon-button" aria-label="收起聊天列表"></button></div>
     <div id="channels" class="channels"></div>
@@ -16,12 +24,21 @@
     <p class="hint">个人与小队聊天暂保存在本设备。</p>
   </aside>
   <button id="side-backdrop" class="side-backdrop" aria-label="关闭聊天列表" hidden></button>
+  <aside class="scene-rail" aria-label="场景">
+    <div class="eyebrow">场景</div>
+    <button id="scene-card" class="scene-card" type="button">
+      <img src="./scene.svg" alt="" class="scene-art">
+      <span class="scene-caption"><strong id="scene-name">城镇</strong><small>查看地点</small></span>
+    </button>
+    <div class="eyebrow rail-label">地点</div>
+    <div id="scene-locations" class="scene-locations"></div>
+  </aside>
   <main class="chat">
-    <header class="topbar">
-      <button id="menu" class="icon-button" aria-label="展开聊天列表" aria-expanded="false"></button>
-      <div class="heading"><strong id="chat-title">城镇 · DM</strong><span id="mode"></span></div>
-      <button id="details" class="icon-button" aria-label="查看角色与城镇"></button>
-    </header>
+    <div class="chat-heading"><div class="eyebrow">对话</div><strong id="chat-title">城镇 · DM</strong></div>
+    <button id="mobile-scene" class="mobile-scene" type="button">
+      <span class="mobile-scene-art" aria-hidden="true"></span>
+      <span><small>当前场景</small><strong id="mobile-scene-name">城镇</strong></span>
+    </button>
     <nav id="table-status" class="table-status" aria-label="城镇与角色状态" hidden>
       <button id="status-location" class="status-chip" type="button"></button>
       <button id="status-character" class="status-chip" type="button"></button>
@@ -38,6 +55,13 @@
       <p class="hint compose-hint">行动结果以游戏状态为准</p>
     </div>
   </main>
+  <aside class="inspector" aria-label="桌面面板">
+    <div class="eyebrow">桌面面板</div>
+    <button id="inspector-character" class="inspector-card" type="button"></button>
+    <button id="inspector-quest" class="inspector-card" type="button"></button>
+    <button id="inspector-bag" class="inspector-card" type="button">背包 · 查看物品</button>
+  </aside>
+  </div>
 </div>
 <div id="sheet-layer" class="sheet-layer" hidden>
   <button id="sheet-backdrop" class="sheet-backdrop" aria-label="关闭面板"></button>

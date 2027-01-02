@@ -26,8 +26,8 @@ export function createDmServer(store, service) {
         res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' });
         return res.end(readFileSync(resolve(root, 'web/client.js'), 'utf8'));
       }
-      if (req.method === 'GET' && ['/app.js', '/app.css'].includes(path)) {
-        const type = path.endsWith('.css') ? 'text/css' : 'text/javascript';
+      if (req.method === 'GET' && ['/app.js', '/app.css', '/scene.svg'].includes(path)) {
+        const type = path.endsWith('.svg') ? 'image/svg+xml' : path.endsWith('.css') ? 'text/css' : 'text/javascript';
         res.writeHead(200, { 'Content-Type': type + '; charset=utf-8' });
         return res.end(readFileSync(resolve(root, 'web', path.slice(1)), 'utf8'));
       }

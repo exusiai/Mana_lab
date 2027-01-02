@@ -74,12 +74,22 @@ function drawLog() {
     : '这是本设备上的本地聊天，暂不与其他玩家同步。', false);
   for (const m of channel.messages) appendMessage(m.role, m.text, false);
   el('chat-title').textContent = channel.name;
+  el('mode').textContent = channel.name + ' · ' + mode;
   log.scrollTop = log.scrollHeight;
 }
 function drawStatus() {
   if (!state) return;
   const location = state.town.locations.find(l => l.id === state.town.location);
+  el('scene-name').textContent = el('mobile-scene-name').textContent = location?.name || '城镇';
+  el('scene-locations').replaceChildren(...state.town.locations.map(l => {
+    const b = button(l.name, () => l.id === state.town.location ? openSheet('map') : perform('前往' + l.name),
+      'location-link' + (l.id === state.town.location ? ' current' : ''));
+    if (l.id === state.town.location) b.setAttribute('aria-current', 'location');
+    return b;
+  }));
+  el('inspector-character').textContent = `角色 · 等级 ${state.character.level} · ${state.copper} 铜币`;
   const quest = { available: '可接取', active: '进行中', investigated: '待交付', completed: '已完成' };
+  el('inspector-quest').textContent = `委托 · ${quest[state.town.questStatus] || '未知'}`;
   for (const [id, symbol, label, panel] of [
     ['status-location', 'map', location?.name || '地点', 'map'],
     ['status-character', 'person', `精神 ${state.character.spirit}/${state.character.spiritMax}`, 'person'],
@@ -238,6 +248,10 @@ function createChannel(body) {
 }
 el('new-channel').onclick = () => { sheetName = 'new'; createChannel(sheet('新建聊天')); };
 el('details').onclick = () => openSheet('person');
+el('scene-card').onclick = el('mobile-scene').onclick = () => openSheet('map');
+el('inspector-character').onclick = () => openSheet('person');
+el('inspector-quest').onclick = () => openSheet('quest');
+el('inspector-bag').onclick = () => openSheet('bag');
 function resizeInput() {
   const input = el('input'); input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 140) + 'px';
 }
