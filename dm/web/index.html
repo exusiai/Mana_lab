@@ -14,7 +14,6 @@
     <div class="brand-mark" aria-hidden="true">M</div>
     <div class="heading"><strong>Manalab<span class="brand-period">.</span></strong><span id="mode"></span></div>
     <span class="table-badge">本地桌面</span>
-    <button id="details" class="icon-button" aria-label="查看角色与城镇"></button>
   </header>
   <div class="workspace">
   <aside id="sidebar" class="sidebar" aria-label="聊天列表" hidden>
@@ -28,22 +27,18 @@
     <div class="eyebrow">场景</div>
     <button id="scene-card" class="scene-card" type="button">
       <img src="./scene.svg" alt="" class="scene-art">
-      <span class="scene-caption"><strong id="scene-name">城镇</strong><small>查看地点</small></span>
+      <span class="scene-caption"><strong id="scene-name">城镇</strong><small>查看行动</small></span>
     </button>
-    <div class="eyebrow rail-label">地点</div>
+    <div class="eyebrow rail-label">可前往</div>
     <div id="scene-locations" class="scene-locations"></div>
   </aside>
   <main class="chat">
-    <div class="chat-heading"><div class="eyebrow">对话</div><strong id="chat-title">城镇 · DM</strong></div>
-    <button id="mobile-scene" class="mobile-scene" type="button">
+    <div class="chat-heading"><div class="eyebrow">对话</div><strong id="chat-title">城镇 · DM</strong><button id="desktop-actions" class="action-trigger" type="button">行动</button></div>
+    <div class="mobile-scene">
       <span class="mobile-scene-art" aria-hidden="true"></span>
       <span><small>当前场景</small><strong id="mobile-scene-name">城镇</strong></span>
-    </button>
-    <nav id="table-status" class="table-status" aria-label="城镇与角色状态" hidden>
-      <button id="status-location" class="status-chip" type="button"></button>
-      <button id="status-character" class="status-chip" type="button"></button>
-      <button id="status-quest" class="status-chip" type="button"></button>
-    </nav>
+      <button id="mobile-actions" class="action-trigger" type="button">行动</button>
+    </div>
     <div id="log" class="log" role="log" aria-live="polite"></div>
     <div class="compose-area">
       <div id="plus-menu" class="plus-menu" hidden aria-label="行动工具"></div>

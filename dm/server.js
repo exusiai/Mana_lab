@@ -31,6 +31,10 @@ export function createDmServer(store, service) {
         res.writeHead(200, { 'Content-Type': type + '; charset=utf-8' });
         return res.end(readFileSync(resolve(root, 'web', path.slice(1)), 'utf8'));
       }
+      if (req.method === 'GET' && ['/src/game-engine.js', '/src/character-rules.js', '/src/town.js'].includes(path)) {
+        res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' });
+        return res.end(readFileSync(resolve(root, path.slice(1)), 'utf8'));
+      }
       if (req.method === 'GET' && path === '/api/state') return json(200, store.state());
       if (req.method === 'POST' && path === '/api/act') {
         let body = '';

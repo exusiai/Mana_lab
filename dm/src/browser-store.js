@@ -6,6 +6,11 @@ export class BrowserStore {
     this.key = key;
     const saved = storage.getItem(key);
     this.current = saved ? JSON.parse(saved) : engine.initialState();
+    if (saved && !this.current.questDiscoveryVersion) {
+      if (this.current.town.questStatus === 'available') this.current.town.questStatus = 'undiscovered';
+      this.current.questDiscoveryVersion = 1;
+      storage.setItem(key, JSON.stringify(this.current));
+    }
   }
   state() { return structuredClone(this.current); }
   reset() {

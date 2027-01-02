@@ -1,19 +1,19 @@
 import { api, mode } from './client.js';
+import { slotLimit, occupiedSlots } from './src/game-engine.js';
 
 const el = id => document.getElementById(id);
 // Keep the app frame in the visible viewport when a mobile keyboard opens.
 // Only the log scrolls. The header and composer remain in the frame.
-let viewportFrame = 0;
+let viewportFrame = 0, lastHeight = 0;
 function syncViewport() {
-  cancelAnimationFrame(viewportFrame);
+  if (viewportFrame) return;
   viewportFrame = requestAnimationFrame(() => {
+    viewportFrame = 0;
     const viewport = window.visualViewport;
-    if (viewport && viewport.scale === 1) {
-      document.documentElement.style.setProperty('--visual-height', viewport.height + 'px');
-      document.documentElement.style.setProperty('--visual-top', viewport.offsetTop + 'px');
-    } else {
-      document.documentElement.style.removeProperty('--visual-height');
-      document.documentElement.style.removeProperty('--visual-top');
+    const height = Math.round(viewport && viewport.scale === 1 ? viewport.height : window.innerHeight);
+    if (height !== lastHeight) {
+      lastHeight = height;
+      document.documentElement.style.setProperty('--visual-height', height + 'px');
     }
     if (document.activeElement === el('input')) {
       requestAnimationFrame(() => { el('log').scrollTop = el('log').scrollHeight; });
@@ -21,7 +21,6 @@ function syncViewport() {
   });
 }
 window.visualViewport?.addEventListener('resize', syncViewport);
-window.visualViewport?.addEventListener('scroll', syncViewport);
 window.addEventListener('resize', syncViewport);
 el('input').addEventListener('focus', syncViewport);
 syncViewport();
@@ -41,7 +40,7 @@ const paths = {
   group: '<circle cx="9" cy="8" r="3"/><path d="M2 20c0-4 3-7 7-7s7 3 7 7m1-15a3 3 0 0 1 0 6m1 3c3 1 4 3 4 6"/>',
 };
 function icon(name) { return `<svg viewBox="0 0 24 24" aria-hidden="true">${paths[name] || ''}</svg>`; }
-for (const [id, name] of Object.entries({ menu: 'menu', plus: 'plus', send: 'send', details: 'person', 'close-side': 'close', 'close-sheet': 'close' })) {
+for (const [id, name] of Object.entries({ menu: 'menu', plus: 'plus', send: 'send', 'close-side': 'close', 'close-sheet': 'close' })) {
   el(id).innerHTML = icon(name);
 }
 el('mode').textContent = mode;
@@ -70,7 +69,7 @@ function drawLog() {
   const log = el('log'); log.replaceChildren();
   const channel = current();
   if (!channel.messages.length) appendMessage('system', channel.type === 'dm'
-    ? '欢迎来到城镇。点击左下角的 + 查看角色、地点和委托。'
+    ? '欢迎来到城镇。点击场景旁的「行动」查看可做的事，或用左下角的 + 打开角色与背包。'
     : '这是本设备上的本地聊天，暂不与其他玩家同步。', false);
   for (const m of channel.messages) appendMessage(m.role, m.text, false);
   el('chat-title').textContent = channel.name;
@@ -81,26 +80,15 @@ function drawStatus() {
   if (!state) return;
   const location = state.town.locations.find(l => l.id === state.town.location);
   el('scene-name').textContent = el('mobile-scene-name').textContent = location?.name || '城镇';
-  el('scene-locations').replaceChildren(...state.town.locations.map(l => {
+  el('scene-locations').replaceChildren(...state.town.locations.filter(l => l.id !== state.town.location).map(l => {
     const b = button(l.name, () => l.id === state.town.location ? openSheet('map') : perform('前往' + l.name),
       'location-link' + (l.id === state.town.location ? ' current' : ''));
     if (l.id === state.town.location) b.setAttribute('aria-current', 'location');
     return b;
   }));
   el('inspector-character').textContent = `角色 · 等级 ${state.character.level} · ${state.copper} 铜币`;
-  const quest = { available: '可接取', active: '进行中', investigated: '待交付', completed: '已完成' };
+  const quest = { undiscovered: '未了解', available: '可接取', active: '进行中', investigated: '待交付', completed: '已完成' };
   el('inspector-quest').textContent = `委托 · ${quest[state.town.questStatus] || '未知'}`;
-  for (const [id, symbol, label, panel] of [
-    ['status-location', 'map', location?.name || '地点', 'map'],
-    ['status-character', 'person', `精神 ${state.character.spirit}/${state.character.spiritMax}`, 'person'],
-    ['status-quest', 'quest', `委托 · ${quest[state.town.questStatus] || '未知'}`, 'quest'],
-  ]) {
-    const chip = el(id);
-    chip.innerHTML = icon(symbol);
-    chip.append(node('span', label));
-    chip.onclick = () => openSheet(panel);
-  }
-  el('table-status').hidden = false;
 }
 function appendMessage(role, text, persist = true) {
   const item = node('div', undefined, 'message ' + role);
@@ -129,12 +117,12 @@ el('menu').onclick = () => side(el('sidebar').hidden);
 el('close-side').onclick = el('side-backdrop').onclick = () => side(false);
 
 const tools = [
-  ['person', '角色'], ['bag', '背包'], ['map', '地点'], ['quest', '委托'],
+  ['actions', '行动'], ['person', '角色'], ['bag', '背包'], ['quest', '委托'],
   ['shop', '商店'], ['event', '事件'], ['settings', '设置'],
 ];
 for (const [name, label] of tools) {
   const b = button('', () => openSheet(name), 'tool');
-  const i = node('i'); i.innerHTML = icon(name);
+  const i = node('i'); i.innerHTML = icon(name === 'actions' ? 'event' : name);
   b.append(i, node('span', label)); el('plus-menu').append(b);
 }
 function closePlus() {
@@ -176,6 +164,29 @@ function perform(text) {
   void submitAction(text);
 }
 function action(parent, text) { parent.append(button(text, () => perform(text))); }
+function wallet(copper) {
+  return `${Math.floor(copper / 10000)}金币 ${Math.floor(copper / 100) % 100}银币 ${copper % 100}铜币`;
+}
+function resource(parent, label, value, max) {
+  const box = node('div', undefined, 'resource');
+  box.append(node('span', label), node('strong', `${value}/${max}`));
+  const bar = node('progress'); bar.max = Math.max(1, max); bar.value = value;
+  bar.setAttribute('aria-label', label); box.append(bar); parent.append(box);
+}
+function availableActions(body, state) {
+  const t = state.town;
+  for (const l of t.locations.filter(l => l.id !== t.location)) action(body, '前往' + l.name);
+  action(body, '观察周围');
+  if (state.character.spirit >= 2) action(body, '进行观察判定');
+  if (t.location === 'shop') body.append(button('查看商店', () => openSheet('shop')));
+  if (t.location === t.npc.location) action(body, '与' + t.npc.name + '交谈');
+  if (t.location === 'guild') {
+    if (t.questStatus === 'undiscovered') action(body, '了解委托');
+    if (t.questStatus === 'available') action(body, '接受委托');
+    if (t.questStatus === 'investigated') action(body, '交付委托');
+  }
+  if (t.location === 'ruins' && t.questStatus === 'active') action(body, '调查石碑');
+}
 function openSheet(name) {
   sheetName = name;
   const label = tools.find(t => t[0] === name)?.[1] || '聊天';
@@ -183,37 +194,65 @@ function openSheet(name) {
   if (name === 'new') { createChannel(body); return; }
   if (!state) { body.append(node('p', '正在加载游戏状态。')); return; }
   const c = state.character, t = state.town;
-  if (name === 'person') {
-    row(body, `等级 ${c.level} · 体力 ${c.stamina}/${c.staminaMax} · 精神 ${c.spirit}/${c.spiritMax}`);
-    row(body, Object.entries(c.attributes).map(([k, v]) => `${k} ${v}`).join(' · '));
-    row(body, `钱包 ${state.copper} 铜币`); action(body, '进行观察判定');
+  if (name === 'actions') {
+    availableActions(body, state);
+  } else if (name === 'person') {
+    row(body, `等级 ${c.level}`);
+    const resources = node('div', undefined, 'two-column');
+    resource(resources, '体力', c.stamina, c.staminaMax);
+    resource(resources, '精神', c.spirit, c.spiritMax); body.append(resources);
+    body.append(node('h3', '属性'));
+    const attrs = node('div', undefined, 'two-column attributes');
+    for (const [k, v] of Object.entries(c.attributes)) {
+      const entry = node('div'); entry.append(node('span', k), node('strong', String(v))); attrs.append(entry);
+    }
+    body.append(attrs, node('h3', '钱包')); row(body, wallet(state.copper));
   } else if (name === 'bag') {
-    if (!state.inventory.length) row(body, '背包为空。');
-    for (const i of state.inventory) row(body, `${i.name} × ${i.quantity}`);
+    row(body, `已用 ${occupiedSlots(state.inventory)} / ${state.capacity} 格`);
+    const grid = node('div', undefined, 'inventory-grid');
+    let count = 0;
+    for (const i of state.inventory) {
+      for (let remaining = i.quantity; remaining > 0; remaining -= slotLimit(i.id)) {
+        const cell = node('div', undefined, 'inventory-cell');
+        cell.append(node('span', i.name), node('small', `× ${Math.min(remaining, slotLimit(i.id))}`));
+        grid.append(cell); count++;
+      }
+    }
+    for (; count < state.capacity; count++) grid.append(node('div', '空格', 'inventory-cell empty'));
+    body.append(grid);
   } else if (name === 'map') {
     row(body, '当前位置 · ' + t.locations.find(l => l.id === t.location).name);
     for (const l of t.locations.filter(l => l.id !== t.location)) action(body, '前往' + l.name);
   } else if (name === 'quest') {
     const labels = { available: '可接受', active: '进行中', investigated: '待交付', completed: '已完成' };
-    row(body, `${t.quest.name} · ${labels[t.questStatus]}`);
-    if (t.questStatus === 'available') action(body, '接受委托');
-    if (t.questStatus === 'active') action(body, '调查石碑');
-    if (t.questStatus === 'investigated') action(body, '交付委托');
+    row(body, t.questStatus === 'undiscovered' ? '尚未了解委托。可前往冒险者协会查看公告。'
+      : `${t.quest.name} · ${labels[t.questStatus]}`);
   } else if (name === 'shop') {
-    if (t.location !== 'shop') { row(body, '请先前往商店。'); action(body, '前往商店'); return; }
+    if (t.location !== 'shop') {
+      row(body, '请先前往商店。'); body.append(button('查看行动', () => openSheet('actions'))); return;
+    }
     for (const g of state.goods) row(body, `${g.name} · ${g.buyPrice} 铜币 · 库存 ${g.stock}`);
     const select = node('select'), qty = node('input');
     for (const g of state.goods) { const option = node('option', g.name); option.value = g.name; select.append(option); }
     qty.type = 'number'; qty.min = '1'; qty.max = '99'; qty.value = '1';
     const itemLabel = node('label', '物品'), qtyLabel = node('label', '数量');
     itemLabel.append(select); qtyLabel.append(qty); body.append(itemLabel, qtyLabel);
-    body.append(button('购买', () => {
+    const quote = node('div', undefined, 'row');
+    const buy = button('购买', () => {
       const n = Number(qty.value);
       if (Number.isInteger(n) && n > 0 && n <= 99) perform(`我想买 ${n} 个${select.value}`);
-    }, 'primary'));
+    }, 'primary');
+    function updateQuote() {
+      const g = state.goods.find(item => item.name === select.value), n = Number(qty.value);
+      const valid = g && Number.isInteger(n) && n > 0 && n <= 99;
+      const total = valid ? g.buyPrice * n : 0;
+      quote.textContent = `总价 ${wallet(total)} · 余额 ${wallet(state.copper)}`;
+      buy.disabled = !valid || n > g.stock || total > state.copper;
+    }
+    select.onchange = qty.oninput = updateQuote; updateQuote(); body.append(quote, buy);
   } else if (name === 'event') {
     if (!state.events.length) row(body, '暂无事件。');
-    for (const e of state.events) row(body, `#${e.id} · ${eventLabel(e)}`);
+    for (const e of [...state.events].reverse()) row(body, `#${e.id} · ${eventLabel(e)}`);
   } else if (name === 'settings') {
     row(body, mode);
     if (api.reset) body.append(button('重新开始试玩', async () => {
@@ -228,7 +267,8 @@ function eventLabel(e) {
   const p = e.payload;
   return ({ item_purchased: `购入 ${p.name} × ${p.quantity}`, traveled: `前往${p.location}`,
     npc_talked: `与${p.name}交谈`, quest_accepted: `接受${p.name}`, clue_found: `调查${p.target}`,
-    quest_completed: `完成${p.name}`, action_checked: `观察判定${p.success ? '成功' : '失败'}` })[e.type] || e.type;
+    quest_completed: `完成${p.name}`, quests_discovered: `了解委托「${p.name}」`,
+    action_checked: `观察判定${p.success ? '成功' : '失败'}` })[e.type] || e.type;
 }
 function createChannel(body) {
   body.append(node('p', '创建本地记录。小队同步功能将在后续版本接入。'));
@@ -247,8 +287,8 @@ function createChannel(body) {
   }, 'primary'));
 }
 el('new-channel').onclick = () => { sheetName = 'new'; createChannel(sheet('新建聊天')); };
-el('details').onclick = () => openSheet('person');
-el('scene-card').onclick = el('mobile-scene').onclick = () => openSheet('map');
+el('desktop-actions').onclick = el('mobile-actions').onclick = () => openSheet('actions');
+el('scene-card').onclick = () => openSheet('actions');
 el('inspector-character').onclick = () => openSheet('person');
 el('inspector-quest').onclick = () => openSheet('quest');
 el('inspector-bag').onclick = () => openSheet('bag');

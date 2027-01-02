@@ -11,6 +11,9 @@ test('context selects local information from game state', () => {
     const guild = buildDmContext(store.state());
     assert.equal(guild.npc, '维斯佩尔');
     assert.equal(guild.goods, undefined);
+    assert.equal(guild.quest.name, undefined);
+    store.townAction('discover_quests');
+    store.townAction('accept_quest');
     store.townAction('travel', '遗迹入口');
     assert.equal(buildDmContext(store.state()).investigationTarget, '石碑');
   } finally { store.close(); }

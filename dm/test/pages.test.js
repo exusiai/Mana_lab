@@ -13,6 +13,19 @@ function memoryStorage() {
   return { getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: k => data.delete(k) };
 }
 
+test('old browser saves migrate undiscovered quests without resetting discovered progress', () => {
+  const storage = memoryStorage();
+  const old = new BrowserStore(storage).state();
+  delete old.questDiscoveryVersion;
+  old.town.questStatus = 'available';
+  storage.setItem('manalab-dm-play-v1', JSON.stringify(old));
+  const migrated = new BrowserStore(storage);
+  assert.equal(migrated.state().town.questStatus, 'undiscovered');
+  migrated.townAction('travel', '冒险者协会');
+  migrated.townAction('discover_quests');
+  assert.equal(new BrowserStore(storage).state().town.questStatus, 'available');
+});
+
 test('browser and SQLite stores share rules and browser saves reload', () => {
   const storage = memoryStorage();
   const browser = new BrowserStore(storage);
@@ -21,6 +34,7 @@ test('browser and SQLite stores share rules and browser saves reload', () => {
     for (const store of [browser, sqlite]) {
       assert.equal(store.purchase('铁剑', 2).ok, true);
       store.townAction('travel', '冒险者协会');
+      store.townAction('discover_quests');
       store.townAction('accept_quest');
       store.townAction('travel', '遗迹入口');
       store.townAction('investigate', '石碑');
@@ -46,6 +60,7 @@ test('built Pages client plays without a backend', async () => {
     const { api } = await import(pathToFileURL(join(dir, 'client.js')).href);
     assert.equal((await api.act('我想买两把铁剑')).state.copper, 280);
     await api.act('前往冒险者协会');
+    await api.act('了解委托');
     assert.equal((await api.act('接受委托')).state.town.questStatus, 'active');
     assert.equal((await api.reset()).copper, 500);
   } finally {

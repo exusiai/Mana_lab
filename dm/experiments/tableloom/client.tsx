@@ -30,6 +30,8 @@ function ManalabSheet({ data, actionsEnabled, runAction }: DocumentSheetProps<Re
     </div>}
     {state.town.location === "guild" && state.town.questStatus === "available" &&
       <button type="button" disabled={disabled} onClick={() => void act("town.act", { kind: "accept_quest", target: "" })}>接受委托</button>}
+    {state.town.location === "guild" && state.town.questStatus === "undiscovered" &&
+      <button type="button" disabled={disabled} onClick={() => void act("town.act", { kind: "discover_quests", target: "" })}>了解委托</button>}
     {state.town.location === "ruins" && state.town.questStatus === "active" &&
       <button type="button" disabled={disabled} onClick={() => void act("town.act", { kind: "investigate", target: "石碑" })}>调查石碑</button>}
     {state.town.location === "guild" && state.town.questStatus === "investigated" &&

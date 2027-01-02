@@ -6,10 +6,11 @@ export function buildDmContext(state) {
     destinations: state.town.locations.map(l => l.name),
     character: { level: state.character.level, stamina: state.character.stamina,
       spirit: state.character.spirit, staminaMax: state.character.staminaMax, spiritMax: state.character.spiritMax },
-    quest: { name: state.town.quest.name, status: state.town.questStatus },
+    quest: state.town.questStatus === 'undiscovered' ? { status: 'undiscovered' }
+      : { name: state.town.quest.name, status: state.town.questStatus },
   };
   if (location.id === 'shop') context.goods = state.goods.map(g => ({ name: g.name, price: g.buyPrice, stock: g.stock }));
   if (location.id === state.town.npc.location) context.npc = state.town.npc.name;
-  if (location.id === 'ruins') context.investigationTarget = state.town.target;
+  if (location.id === 'ruins' && state.town.questStatus === 'active') context.investigationTarget = state.town.target;
   return context;
 }

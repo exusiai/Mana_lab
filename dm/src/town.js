@@ -5,7 +5,7 @@ export const town = {
     { id: 'guild', name: '冒险者协会', description: '联络员维斯佩尔守着委托台。' },
     { id: 'ruins', name: '遗迹入口', description: '石门旁有一块刻着符文的石碑。' },
   ],
-  npc: { name: '维斯佩尔', location: 'guild', dialogue: '遗迹入口的石碑似乎有异常。你愿意去调查吗？' },
+  npc: { name: '维斯佩尔', location: 'guild', dialogue: '你可以先查看协会的委托公告。' },
   quest: { name: '调查石碑', reward: 50 },
   target: '石碑',
 };

@@ -8,10 +8,14 @@ test('town quest requires travel and investigation and pays only once', async ()
   const dm = new DmService(store, new DemoAdapter());
   try {
     await dm.act('接受委托');
-    assert.equal(store.state().town.questStatus, 'available');
+    assert.equal(store.state().town.questStatus, 'undiscovered');
+    assert.match((await dm.act('了解委托')).narration, /先前往/);
     await dm.act('前往冒险者协会');
     assert.equal(store.state().town.location, 'guild');
-    assert.match((await dm.act('与维斯佩尔交谈')).narration, /石碑/);
+    assert.match((await dm.act('与维斯佩尔交谈')).narration, /公告/);
+    await dm.act('接受委托');
+    assert.equal(store.state().town.questStatus, 'undiscovered');
+    assert.match((await dm.act('了解委托')).narration, /调查石碑/);
     await dm.act('接受委托');
     assert.equal(store.state().town.questStatus, 'active');
     assert.match((await dm.act('我想买铁剑')).narration, /先前往商店/);

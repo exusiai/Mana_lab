@@ -19,7 +19,7 @@ const buy = defineDocumentAction(shared, {
 });
 const town = defineDocumentAction(shared, {
   id: "town.act",
-  inputSchema: z.object({ kind: z.enum(["travel", "talk", "accept_quest", "investigate", "complete_quest"]), target: z.string().max(100) }),
+  inputSchema: z.object({ kind: z.enum(["travel", "talk", "discover_quests", "accept_quest", "investigate", "complete_quest"]), target: z.string().max(100) }),
   run: ({ data, input }) => update(data, s => townAction(s, input.kind, input.target)),
 });
 const observe = defineDocumentAction(shared, {

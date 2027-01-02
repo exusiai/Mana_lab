@@ -9,9 +9,9 @@ export const playerPrice = price => Math.floor((price * 110 + 50) / 100);
 
 export function initialState() {
   const character = createCharacter();
-  return { character: { ...character, level: level(character) }, copper: 500, capacity: 12,
+  return { questDiscoveryVersion: 1, character: { ...character, level: level(character) }, copper: 500, capacity: 12,
     goods: catalog.map(g => ({ ...g, buyPrice: playerPrice(g.price) })), inventory: [], events: [],
-    town: { ...structuredClone(town), location: 'shop', questStatus: 'available' } };
+    town: { ...structuredClone(town), location: 'shop', questStatus: 'undiscovered' } };
 }
 
 const fail = reason => ({ ok: false, reason });
@@ -27,8 +27,7 @@ export function purchase(state, itemName, quantity) {
   const cost = item.buyPrice * quantity;
   if (cost > state.copper) return fail('铜币不足。');
   const existing = state.inventory.find(i => i.id === item.id);
-  const slotLimit = id => id === 'iron_sword' ? 1 : 10;
-  const occupied = state.inventory.reduce((sum, i) => sum + Math.ceil(i.quantity / slotLimit(i.id)), 0);
+  const occupied = occupiedSlots(state.inventory);
   const current = existing?.quantity ?? 0;
   const extra = Math.ceil((current + quantity) / slotLimit(item.id)) - Math.ceil(current / slotLimit(item.id));
   if (occupied + extra > state.capacity) return fail('背包空间不足。');
@@ -38,6 +37,9 @@ export function purchase(state, itemName, quantity) {
   else state.inventory.push({ id: item.id, name: item.name, quantity });
   return event('item_purchased', { itemId: item.id, name: item.name, quantity, cost });
 }
+
+export const slotLimit = id => id === 'iron_sword' ? 1 : 10;
+export const occupiedSlots = inventory => inventory.reduce((sum, i) => sum + Math.ceil(i.quantity / slotLimit(i.id)), 0);
 
 export function townAction(state, kind, target = '') {
   const progress = state.town;
@@ -52,8 +54,15 @@ export function townAction(state, kind, target = '') {
     if (progress.location !== town.npc.location || ![town.npc.name, '联络员'].includes(target)) return fail('这里没有这个人。');
     return event('npc_talked', { name: town.npc.name, dialogue: town.npc.dialogue });
   }
+  if (kind === 'discover_quests') {
+    if (progress.location !== 'guild') return fail('请先前往冒险者协会。');
+    if (progress.questStatus !== 'undiscovered') return fail('你已经了解这项委托了。');
+    progress.questStatus = 'available';
+    return event('quests_discovered', { name: town.quest.name, description: '调查遗迹入口的石碑，并返回协会交付。' });
+  }
   if (kind === 'accept_quest') {
     if (progress.location !== 'guild') return fail('请到冒险者协会接受委托。');
+    if (progress.questStatus === 'undiscovered') return fail('请先了解协会的委托。');
     if (progress.questStatus !== 'available') return fail('这项委托已经接受或完成。');
     progress.questStatus = 'active';
     return event('quest_accepted', { name: town.quest.name });

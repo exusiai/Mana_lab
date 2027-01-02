@@ -16,6 +16,7 @@ export class DemoAdapter {
       kind = target ? 'travel' : 'clarify';
     } else if (/观察判定|判定观察/.test(input)) kind = 'check_observe';
     else if (/交付|交还|提交委托/.test(input)) kind = 'complete_quest';
+    else if (/了解委托|查看委托|委托公告/.test(input)) kind = 'discover_quests';
     else if (/接受|接取|领取委托/.test(input)) kind = 'accept_quest';
     else if (/调查|查探/.test(input)) { target = input.includes('石碑') ? '石碑' : ''; kind = target ? 'investigate' : 'clarify'; }
     else if (/交谈|对话|询问/.test(input)) { target = input.includes('维斯佩尔') ? '维斯佩尔' : input.includes('联络员') ? '联络员' : ''; kind = target ? 'talk' : 'clarify'; }
@@ -53,6 +54,7 @@ export class DmService {
       traveled: `你来到${p.location}。`,
       npc_talked: `${p.name}说：${p.dialogue}`,
       quest_accepted: `你接受了委托「${p.name}」。`,
+      quests_discovered: `协会公告上有委托「${p.name}」。${p.description}`,
       clue_found: p.clue,
       quest_completed: `你完成了「${p.name}」，获得 ${p.reward} 铜币。`,
       action_checked: `观察判定${p.success ? '成功' : '失败'}，结果 ${p.result}，难度 ${p.dc}，消耗 ${p.spiritCost} 精神力。`,

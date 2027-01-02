@@ -13,6 +13,10 @@ export class GameStore {
       CREATE TABLE IF NOT EXISTS town_progress (id INTEGER PRIMARY KEY, location TEXT NOT NULL, quest TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS characters (id INTEGER PRIMARY KEY, data TEXT NOT NULL);
     `);
+    const schemaVersion = this.db.prepare('PRAGMA user_version').get().user_version;
+    if (schemaVersion < 1) {
+      this.db.exec("BEGIN IMMEDIATE; UPDATE town_progress SET quest = 'undiscovered' WHERE quest = 'available'; PRAGMA user_version = 1; COMMIT;");
+    }
     const initial = engine.initialState();
     this.db.prepare('INSERT OR IGNORE INTO player VALUES (1, ?)').run(initial.copper);
     this.db.prepare('INSERT OR IGNORE INTO town_progress VALUES (1, ?, ?)').run(initial.town.location, initial.town.questStatus);
