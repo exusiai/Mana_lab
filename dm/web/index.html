@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manalab DM · 商店演示</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101923;color:#e7edf4;font:16px/1.55 system-ui,sans-serif}
+main{max-width:1050px;margin:auto;padding:24px}h1,h2{margin:0 0 12px}h1{color:#eac78b}h2{font-size:19px}
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:16px}.card{background:#1b2937;border:1px solid #354657;border-radius:12px;padding:18px;margin-bottom:14px}
+#log{height:320px;overflow:auto;white-space:pre-wrap}.line{padding:10px;border-bottom:1px solid #354657}.muted{color:#aabccc;font-size:14px}
+form{display:flex;gap:8px}input,button{font:inherit;border-radius:8px;padding:10px;border:1px solid #516578}input{flex:1;min-width:0;background:#101923;color:inherit}button{background:#eac78b;color:#202020;cursor:pointer}button:disabled{opacity:.6}
+ul{padding-left:20px} @media(max-width:700px){.grid{grid-template-columns:1fr}main{padding:12px}}
+</style>
+<main>
+<h1>Manalab DM</h1><p class="muted">城镇商店 · 单人购买闭环原型</p>
+<div class="grid">
+<section class="card"><h2>主持人对话</h2>
+<div id="log" aria-live="polite"><div class="line">你来到商店，柜台上摆着商品。试着购买或观察。</div></div>
+<form id="form"><input id="input" maxlength="1000" placeholder="例如：我想买两把铁剑" required><button id="send">发送</button></form>
+</section>
+<aside>
+<section class="card"><h2>角色</h2><div id="wallet"></div><h2>背包</h2><ul id="bag"></ul></section>
+<section class="card"><h2>商店</h2><ul id="goods"></ul></section>
+<section class="card"><h2>交易事件</h2><ul id="events"></ul></section>
+</aside>
+</div>
+</main>
+<script type="module">
+const el = id => document.getElementById(id);
+function list(id, values) {
+  el(id).replaceChildren(...values.map(value => {
+    const li = document.createElement('li'); li.textContent = value; return li;
+  }));
+}
+function render(s) {
+  el('wallet').textContent = `钱包：${s.copper} 铜币`;
+  list('bag', s.inventory.length ? s.inventory.map(i => `${i.name} × ${i.quantity}`) : ['背包为空']);
+  list('goods', s.goods.map(g => `${g.name} · ${g.buyPrice} 铜币 · 库存 ${g.stock}`));
+  list('events', s.events.length ? s.events.map(e => `#${e.id} 购入 ${e.payload.name} × ${e.payload.quantity}，支出 ${e.payload.cost} 铜币`) : ['暂无事件']);
+}
+function line(text) {
+  const div = document.createElement('div'); div.className = 'line'; div.textContent = text;
+  el('log').append(div); el('log').scrollTop = el('log').scrollHeight;
+}
+async function refresh() {
+  const r = await fetch('/api/state'); if (!r.ok) throw new Error('读取状态失败'); render(await r.json());
+}
+el('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const text = el('input').value.trim(); if (!text) return;
+  el('send').disabled = true; el('input').value = ''; line(`玩家：${text}`);
+  try {
+    const r = await fetch('/api/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+    const data = await r.json(); if (!r.ok) throw new Error(data.error);
+    line(`DM：${data.narration}`); if (data.narrationWarning) line(data.narrationWarning); render(data.state);
+  } catch (error) { line(error.message); await refresh().catch(() => {}); }
+  finally { el('send').disabled = false; el('input').focus(); }
+});
+refresh().catch(error => line(error.message));
+</script>
+</html>
