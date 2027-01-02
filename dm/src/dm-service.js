@@ -8,8 +8,17 @@ export class DemoAdapter {
     const item = ['铁剑', '绷带'].find(name => input.includes(name));
     const match = input.match(/(\d+)\s*(?:把|个|条|卷)/);
     const quantity = match ? Number(match[1]) : input.includes('两') || input.includes('二') ? 2 : 1;
-    const kind = /买|购买/.test(input) ? item ? 'buy_item' : 'clarify' : /观察|看看|查看/.test(input) ? 'observe' : 'clarify';
-    const data = { kind, item: kind === 'buy_item' ? item : '', quantity: kind === 'buy_item' ? quantity : 0,
+    let kind = 'clarify', target = '';
+    if (/买|购买/.test(input)) { kind = item ? 'buy_item' : 'clarify'; target = item || ''; }
+    else if (/前往|去|走到|返回|回到/.test(input)) {
+      target = input.includes('协会') ? '冒险者协会' : ['商店', '遗迹入口'].find(name => input.includes(name)) || '';
+      kind = target ? 'travel' : 'clarify';
+    } else if (/交付|交还|提交委托/.test(input)) kind = 'complete_quest';
+    else if (/接受|接取|领取委托/.test(input)) kind = 'accept_quest';
+    else if (/调查|查探/.test(input)) { target = input.includes('石碑') ? '石碑' : ''; kind = target ? 'investigate' : 'clarify'; }
+    else if (/交谈|对话|询问/.test(input)) { target = input.includes('维斯佩尔') ? '维斯佩尔' : input.includes('联络员') ? '联络员' : ''; kind = target ? 'talk' : 'clarify'; }
+    else if (/观察|看看|查看/.test(input)) kind = 'observe';
+    const data = { kind, item: target, quantity: kind === 'buy_item' ? quantity : 0,
       question: kind === 'clarify' ? '你想进行什么操作？购买时请说明物品和数量。' : '' };
     return { data, text: JSON.stringify(data), usage: { inputTokens: null, outputTokens: null } };
   }
@@ -23,16 +32,30 @@ export class DmService {
   }
 
   async act(input) {
-    const { intent, usage } = await parseIntent(this.adapter, input);
+    const state = this.store.state();
+    const context = { location: state.town.location, locations: state.town.locations.map(l => l.name),
+      npc: state.town.npc.name, quest: state.town.quest.name, questStatus: state.town.questStatus,
+      goods: state.goods.map(g => ({ name: g.name, price: g.buyPrice, stock: g.stock })) };
+    const { intent, usage } = await parseIntent(this.adapter, input, context);
     if (intent.kind === 'clarify') return { narration: intent.question, usage };
     if (intent.kind === 'observe') {
-      const names = this.store.state().goods.map(g => g.name).join('、');
-      return { narration: `你环顾商店，柜台上陈列着${names}。`, usage };
+      const location = state.town.locations.find(l => l.id === state.town.location);
+      const names = state.goods.map(g => g.name).join('、');
+      return { narration: location.description + (location.id === 'shop' ? ` 商品有${names}。` : ''), usage };
     }
-    const result = this.store.purchase(intent.item, intent.quantity);
+    const result = intent.kind === 'buy_item'
+      ? this.store.purchase(intent.item, intent.quantity)
+      : this.store.townAction(intent.kind, intent.item);
     if (!result.ok) return { narration: result.reason, usage };
-    const { name, quantity, cost } = result.event.payload;
-    const fallback = `你花费 ${cost} 铜币，买下了 ${quantity} 件${name}。`;
+    const p = result.event.payload;
+    const fallback = {
+      item_purchased: `你花费 ${p.cost} 铜币，买下了 ${p.quantity} 件${p.name}。`,
+      traveled: `你来到${p.location}。`,
+      npc_talked: `${p.name}说：${p.dialogue}`,
+      quest_accepted: `你接受了委托「${p.name}」。`,
+      clue_found: p.clue,
+      quest_completed: `你完成了「${p.name}」，获得 ${p.reward} 铜币。`,
+    }[result.event.type];
     let narration = fallback;
     let narrationWarning;
     if (this.narrateWithModel) {

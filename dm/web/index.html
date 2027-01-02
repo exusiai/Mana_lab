@@ -12,13 +12,14 @@ form{display:flex;gap:8px}input,button{font:inherit;border-radius:8px;padding:10
 ul{padding-left:20px} @media(max-width:700px){.grid{grid-template-columns:1fr}main{padding:12px}}
 </style>
 <main>
-<h1>Manalab DM</h1><p class="muted">城镇商店 · 单人购买闭环原型</p>
+<h1>Manalab DM</h1><p class="muted">城镇探索 · 单人原型</p>
 <div class="grid">
 <section class="card"><h2>主持人对话</h2>
 <div id="log" aria-live="polite"><div class="line">你来到商店，柜台上摆着商品。试着购买或观察。</div></div>
 <form id="form"><input id="input" maxlength="1000" placeholder="例如：我想买两把铁剑" required><button id="send">发送</button></form>
 </section>
 <aside>
+<section class="card"><h2>城镇</h2><div id="location"></div><div id="quest"></div><p class="muted" id="places"></p></section>
 <section class="card"><h2>角色</h2><div id="wallet"></div><h2>背包</h2><ul id="bag"></ul></section>
 <section class="card"><h2>商店</h2><ul id="goods"></ul></section>
 <section class="card"><h2>交易事件</h2><ul id="events"></ul></section>
@@ -33,10 +34,21 @@ function list(id, values) {
   }));
 }
 function render(s) {
+  const current = s.town.locations.find(l => l.id === s.town.location);
+  el('location').textContent = `当前位置：${current.name}`;
+  const labels = { available: '可接受', active: '进行中', investigated: '待交付', completed: '已完成' };
+  el('quest').textContent = `委托「${s.town.quest.name}」：${labels[s.town.questStatus]}`;
+  el('places').textContent = '地点：' + s.town.locations.map(l => l.name).join('、');
   el('wallet').textContent = `钱包：${s.copper} 铜币`;
   list('bag', s.inventory.length ? s.inventory.map(i => `${i.name} × ${i.quantity}`) : ['背包为空']);
   list('goods', s.goods.map(g => `${g.name} · ${g.buyPrice} 铜币 · 库存 ${g.stock}`));
-  list('events', s.events.length ? s.events.map(e => `#${e.id} 购入 ${e.payload.name} × ${e.payload.quantity}，支出 ${e.payload.cost} 铜币`) : ['暂无事件']);
+  list('events', s.events.length ? s.events.map(e => {
+    const p = e.payload;
+    const descriptions = { item_purchased: `购入 ${p.name} × ${p.quantity}`, traveled: `前往${p.location}`,
+      npc_talked: `与${p.name}交谈`, quest_accepted: `接受${p.name}`, clue_found: `调查${p.target}`,
+      quest_completed: `完成${p.name}，奖励 ${p.reward} 铜币` };
+    return `#${e.id} ${descriptions[e.type] || e.type}`;
+  }) : ['暂无事件']);
 }
 function line(text) {
   const div = document.createElement('div'); div.className = 'line'; div.textContent = text;
