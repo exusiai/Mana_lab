@@ -1,4 +1,5 @@
 import { parseIntent } from './intent.js';
+import { buildDmContext } from './dm-context.js';
 
 // Offline fixture for exercising the full loop without a model.
 export class DemoAdapter {
@@ -34,9 +35,7 @@ export class DmService {
 
   async act(input) {
     const state = this.store.state();
-    const context = { location: state.town.location, locations: state.town.locations.map(l => l.name),
-      npc: state.town.npc.name, quest: state.town.quest.name, questStatus: state.town.questStatus,
-      goods: state.goods.map(g => ({ name: g.name, price: g.buyPrice, stock: g.stock })) };
+    const context = buildDmContext(state);
     const { intent, usage } = await parseIntent(this.adapter, input, context);
     if (intent.kind === 'clarify') return { narration: intent.question, usage };
     if (intent.kind === 'observe') {

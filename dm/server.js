@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { GameStore } from './src/game-store.js';
 import { DemoAdapter, DmService } from './src/dm-service.js';
 import { OllamaAdapter } from './src/ollama-adapter.js';
+import { BudgetedAdapter } from './src/context-budget.js';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const page = readFileSync(resolve(root, 'web/index.html'), 'utf8');
@@ -51,7 +52,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     model: process.env.OLLAMA_MODEL,
     baseUrl: process.env.OLLAMA_URL || 'http://127.0.0.1:11434',
   }) : new DemoAdapter();
-  const server = createDmServer(store, new DmService(store, adapter, { narrateWithModel: useModel }));
+  const budgeted = new BudgetedAdapter(adapter, { limit: Number(process.env.DM_CONTEXT_LIMIT || 16000) });
+  const server = createDmServer(store, new DmService(store, budgeted, { narrateWithModel: useModel }));
   const port = Number(process.env.PORT || 3000);
   server.listen(port, '127.0.0.1', () => console.log(`Manalab DM: http://127.0.0.1:${port} (${useModel ? 'Ollama' : '离线演示'})`));
   const stop = () => server.close(() => { store.close(); process.exit(0); });
