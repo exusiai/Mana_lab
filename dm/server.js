@@ -22,6 +22,10 @@ export function createDmServer(store, service) {
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
         return res.end(page);
       }
+      if (req.method === 'GET' && path === '/client.js') {
+        res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' });
+        return res.end(readFileSync(resolve(root, 'web/client.js'), 'utf8'));
+      }
       if (req.method === 'GET' && path === '/api/state') return json(200, store.state());
       if (req.method === 'POST' && path === '/api/act') {
         let body = '';

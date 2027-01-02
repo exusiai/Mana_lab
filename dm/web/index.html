@@ -13,10 +13,13 @@ ul{padding-left:20px} @media(max-width:700px){.grid{grid-template-columns:1fr}ma
 </style>
 <main>
 <h1>Manalab DM</h1><p class="muted">城镇探索 · 单人原型</p>
+<p id="mode" class="muted"></p>
+<button id="reset" type="button" hidden>重新开始</button>
 <div class="grid">
 <section class="card"><h2>主持人对话</h2>
-<div id="log" aria-live="polite"><div class="line">你来到商店，柜台上摆着商品。试着购买或观察。</div></div>
+<div id="log" aria-live="polite"><div class="line">欢迎来到城镇。可以使用快捷行动或输入自己的行动。</div></div>
 <form id="form"><input id="input" maxlength="1000" placeholder="例如：我想买两把铁剑" required><button id="send">发送</button></form>
+<div id="actions" aria-label="快捷行动" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"></div>
 </section>
 <aside>
 <section class="card"><h2>城镇</h2><div id="location"></div><div id="quest"></div><p class="muted" id="places"></p></section>
@@ -27,7 +30,18 @@ ul{padding-left:20px} @media(max-width:700px){.grid{grid-template-columns:1fr}ma
 </div>
 </main>
 <script type="module">
+import { api, mode } from './client.js';
 const el = id => document.getElementById(id);
+el('mode').textContent = mode;
+let busy = false;
+if (api.reset) {
+  el('reset').hidden = false;
+  el('reset').addEventListener('click', async () => {
+    if (busy || !confirm('重新开始将清除本设备的试玩进度，继续吗？')) return;
+    try { render(await api.reset()); el('log').replaceChildren(); line('已重新开始。'); }
+    catch (error) { line(error.message); }
+  });
+}
 function list(id, values) {
   el(id).replaceChildren(...values.map(value => {
     const li = document.createElement('li'); li.textContent = value; return li;
@@ -39,6 +53,18 @@ function render(s) {
   const labels = { available: '可接受', active: '进行中', investigated: '待交付', completed: '已完成' };
   el('quest').textContent = `委托「${s.town.quest.name}」：${labels[s.town.questStatus]}`;
   el('places').textContent = '地点：' + s.town.locations.map(l => l.name).join('、');
+  const actions = ['观察周围', '进行观察判定', ...s.town.locations.filter(l => l.id !== s.town.location).map(l => '前往' + l.name)];
+  if (s.town.location === 'shop') actions.push('我想买一把铁剑', '我想买一条绷带');
+  if (s.town.location === 'guild') {
+    actions.push('与维斯佩尔交谈');
+    if (s.town.questStatus === 'available') actions.push('接受委托');
+    if (s.town.questStatus === 'investigated') actions.push('交付委托');
+  }
+  if (s.town.location === 'ruins') actions.push('调查石碑');
+  el('actions').replaceChildren(...actions.map(action => {
+    const button = document.createElement('button'); button.type = 'button'; button.textContent = action;
+    button.addEventListener('click', () => runAction(action)); return button;
+  }));
   el('wallet').textContent = `钱包：${s.copper} 铜币`;
   const c = s.character;
   el('resources').textContent = `等级 ${c.level} · 体力 ${c.stamina}/${c.staminaMax} · 精神 ${c.spirit}/${c.spiritMax}`;
@@ -57,18 +83,21 @@ function line(text) {
   el('log').append(div); el('log').scrollTop = el('log').scrollHeight;
 }
 async function refresh() {
-  const r = await fetch('/api/state'); if (!r.ok) throw new Error('读取状态失败'); render(await r.json());
+  render(await api.state());
 }
-el('form').addEventListener('submit', async e => {
-  e.preventDefault();
-  const text = el('input').value.trim(); if (!text) return;
+async function runAction(text) {
+  if (!text || busy) return;
+  busy = true;
   el('send').disabled = true; el('input').value = ''; line(`玩家：${text}`);
   try {
-    const r = await fetch('/api/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
-    const data = await r.json(); if (!r.ok) throw new Error(data.error);
+    const data = await api.act(text);
     line(`DM：${data.narration}`); if (data.narrationWarning) line(data.narrationWarning); render(data.state);
   } catch (error) { line(error.message); await refresh().catch(() => {}); }
-  finally { el('send').disabled = false; el('input').focus(); }
+  finally { busy = false; el('send').disabled = false; }
+}
+el('form').addEventListener('submit', e => {
+  e.preventDefault();
+  runAction(el('input').value.trim());
 });
 refresh().catch(error => line(error.message));
 </script>

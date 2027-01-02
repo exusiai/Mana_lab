@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
+import { BrowserStore } from '../src/browser-store.js';
+import { GameStore } from '../src/game-store.js';
+
+function memoryStorage() {
+  const data = new Map();
+  return { getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: k => data.delete(k) };
+}
+
+test('browser and SQLite stores share rules and browser saves reload', () => {
+  const storage = memoryStorage();
+  const browser = new BrowserStore(storage);
+  const sqlite = new GameStore();
+  try {
+    for (const store of [browser, sqlite]) {
+      assert.equal(store.purchase('铁剑', 2).ok, true);
+      store.townAction('travel', '冒险者协会');
+      store.townAction('accept_quest');
+      store.townAction('travel', '遗迹入口');
+      store.townAction('investigate', '石碑');
+      store.townAction('travel', '冒险者协会');
+      store.townAction('complete_quest');
+    }
+    assert.deepEqual(browser.state().town, sqlite.state().town);
+    assert.equal(browser.state().copper, sqlite.state().copper);
+    assert.equal(new BrowserStore(storage).state().town.questStatus, 'completed');
+    browser.reset();
+    assert.equal(new BrowserStore(storage).state().copper, 500);
+  } finally { sqlite.close(); }
+});
+
+test('built Pages client plays without a backend', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'manalab-pages-'));
+  try {
+    execFileSync(process.execPath, [fileURLToPath(new URL('../scripts/build-pages.js', import.meta.url)), dir]);
+    writeFileSync(join(dir, 'package.json'), '{"type":"module"}');
+    globalThis.localStorage = memoryStorage();
+    const { api } = await import(pathToFileURL(join(dir, 'client.js')).href);
+    assert.equal((await api.act('我想买两把铁剑')).state.copper, 280);
+    await api.act('前往冒险者协会');
+    assert.equal((await api.act('接受委托')).state.town.questStatus, 'active');
+    assert.equal((await api.reset()).copper, 500);
+  } finally {
+    delete globalThis.localStorage;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

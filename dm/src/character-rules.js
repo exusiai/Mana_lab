@@ -1,4 +1,12 @@
-import { randomInt } from 'node:crypto';
+// Uniform inclusive integer sampling in both browsers and Node.
+function randomInteger(lo, hi) {
+  const range = hi - lo + 1;
+  if (!Number.isSafeInteger(range) || range < 1 || range > 0x100000000) throw new Error('随机区间无效');
+  const ceiling = Math.floor(0x100000000 / range) * range;
+  const buffer = new Uint32Array(1);
+  do { globalThis.crypto.getRandomValues(buffer); } while (buffer[0] >= ceiling);
+  return lo + buffer[0] % range;
+}
 
 // Contract section 7 demo values. These are provisional balance parameters.
 export const demoRules = Object.freeze({
@@ -29,7 +37,7 @@ function proficiency(value) {
 
 export function resolveCheck(character, action, {
   dc = demoRules.difficulty.normal, weaponProficiency, skillProficiency = 0,
-  outcome = 'uncertain', random = (lo, hi) => randomInt(lo, hi + 1), weights = demoRules.weights,
+  outcome = 'uncertain', random = randomInteger, weights = demoRules.weights,
 } = {}) {
   if (!Number.isFinite(dc)) throw new Error('无效难度');
   if (!['certain', 'impossible', 'uncertain'].includes(outcome)) throw new Error('无效判定类型');

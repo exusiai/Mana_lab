@@ -1,5 +1,11 @@
 # Manalab DM 适配器原型
 
+## GitHub Pages 试玩
+
+发布后访问 https://exusiai.github.io/Mana_lab/dm/ 。手机与电脑均可使用快捷行动或输入文字。静态试玩采用浏览器本地存档和有限词汇的演示解析器，不连接 Qwen。清除浏览器数据会丢失存档，可通过「重新开始」重置。
+
+本地 Node 服务仍可连接 Ollama。Pages 构建命令为 `node dm/scripts/build-pages.js <输出目录>`。现有 Godot 首页与 DM 页面一同发布。若从旧的联机分支再次部署 Pages，需同步更新该分支的工作流以保留 DM 页面。
+
 此目录提供 Ollama Chat 适配器及单人城镇闭环。模型提出行动意图，游戏后端验证并更新 SQLite 状态，记录事件。模型叙事失败时使用事件生成文字。当前尚未实现完整 DM 编排或多人系统。
 
 ## 角色与上下文
