@@ -1,4 +1,6 @@
 import * as engine from './game-engine.js';
+import { withCharacterTalents } from './character-rules.js';
+import { findLocation } from './town.js';
 
 export class BrowserStore {
   constructor(storage, key = 'manalab-dm-play-v1') {
@@ -6,6 +8,10 @@ export class BrowserStore {
     this.key = key;
     const saved = storage.getItem(key);
     this.current = saved ? JSON.parse(saved) : engine.initialState();
+    this.current.character = withCharacterTalents(this.current.character);
+    this.current.town.locations = this.current.town.locations.map(location => ({
+      ...location, description: findLocation(location.id)?.description ?? location.description,
+    }));
     if (saved && !this.current.questDiscoveryVersion) {
       if (this.current.town.questStatus === 'available') this.current.town.questStatus = 'undiscovered';
       this.current.questDiscoveryVersion = 1;

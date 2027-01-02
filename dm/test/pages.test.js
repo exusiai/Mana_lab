@@ -26,6 +26,18 @@ test('old browser saves migrate undiscovered quests without resetting discovered
   assert.equal(new BrowserStore(storage).state().town.questStatus, 'available');
 });
 
+test('legacy character saves expose unallocated talent points', () => {
+  const storage = memoryStorage();
+  const old = new BrowserStore(storage).state();
+  delete old.character.talents;
+  old.character.talents = { 力量: 2 };
+  storage.setItem('manalab-dm-play-v1', JSON.stringify(old));
+  const character = new BrowserStore(storage).state().character;
+  assert.equal(character.talents.力量, 2);
+  assert.equal(character.talents.感知, 0);
+  assert.equal(Object.keys(character.talents).length, 8);
+});
+
 test('browser and SQLite stores share rules and browser saves reload', () => {
   const storage = memoryStorage();
   const browser = new BrowserStore(storage);

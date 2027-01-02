@@ -48,7 +48,7 @@ export function townAction(state, kind, target = '') {
     if (!location) return fail('没有找到这个地点。');
     if (location.id === progress.location) return fail('你已经在这里了。');
     progress.location = location.id;
-    return event('traveled', { location: location.name });
+    return event('traveled', { location: location.name, description: location.description });
   }
   if (kind === 'talk') {
     if (progress.location !== town.npc.location || ![town.npc.name, '联络员'].includes(target)) return fail('这里没有这个人。');

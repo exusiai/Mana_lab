@@ -4,23 +4,29 @@ import { slotLimit, occupiedSlots } from './src/game-engine.js';
 const el = id => document.getElementById(id);
 // Keep the app frame in the visible viewport when a mobile keyboard opens.
 // Only the log scrolls. The header and composer remain in the frame.
-let viewportFrame = 0, lastHeight = 0;
+let viewportFrame = 0, lastHeight = 0, lastTop = 0;
 function syncViewport() {
+  const viewport = window.visualViewport;
+  const normal = viewport && viewport.scale === 1;
+  const height = Math.round(normal ? viewport.height : window.innerHeight);
+  const top = normal ? Math.round(viewport.offsetTop) : 0;
+  const style = document.documentElement.style;
+  if (height !== lastHeight) {
+    lastHeight = height; style.setProperty('--visual-height', height + 'px');
+  }
+  if (top !== lastTop) {
+    lastTop = top; style.setProperty('--visual-top', top + 'px');
+  }
   if (viewportFrame) return;
   viewportFrame = requestAnimationFrame(() => {
     viewportFrame = 0;
-    const viewport = window.visualViewport;
-    const height = Math.round(viewport && viewport.scale === 1 ? viewport.height : window.innerHeight);
-    if (height !== lastHeight) {
-      lastHeight = height;
-      document.documentElement.style.setProperty('--visual-height', height + 'px');
-    }
     if (document.activeElement === el('input')) {
       requestAnimationFrame(() => { el('log').scrollTop = el('log').scrollHeight; });
     }
   });
 }
 window.visualViewport?.addEventListener('resize', syncViewport);
+window.visualViewport?.addEventListener('scroll', syncViewport);
 window.addEventListener('resize', syncViewport);
 el('input').addEventListener('focus', syncViewport);
 syncViewport();
@@ -206,7 +212,14 @@ function openSheet(name) {
     for (const [k, v] of Object.entries(c.attributes)) {
       const entry = node('div'); entry.append(node('span', k), node('strong', String(v))); attrs.append(entry);
     }
-    body.append(attrs, node('h3', '钱包')); row(body, wallet(state.copper));
+    body.append(attrs, node('h3', '天赋点'));
+    const talents = node('div', undefined, 'two-column attributes');
+    for (const k of Object.keys(c.attributes)) {
+      const entry = node('div');
+      entry.append(node('span', k), node('strong', String(c.talents?.[k] ?? 0))); talents.append(entry);
+    }
+    body.append(talents, node('p', '当前已分配点数。总量、分配限制与成长倍率待设定。', 'hint'),
+      node('h3', '钱包')); row(body, wallet(state.copper));
   } else if (name === 'bag') {
     row(body, `已用 ${occupiedSlots(state.inventory)} / ${state.capacity} 格`);
     const grid = node('div', undefined, 'inventory-grid');

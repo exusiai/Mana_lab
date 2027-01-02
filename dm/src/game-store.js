@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import * as engine from './game-engine.js';
+import { withCharacterTalents } from './character-rules.js';
 export { playerPrice } from './game-engine.js';
 
 export class GameStore {
@@ -30,7 +31,7 @@ export class GameStore {
     const progress = this.db.prepare('SELECT location, quest FROM town_progress WHERE id = 1').get();
     state.town.location = progress.location;
     state.town.questStatus = progress.quest;
-    state.character = JSON.parse(this.db.prepare('SELECT data FROM characters WHERE id = 1').get().data);
+    state.character = withCharacterTalents(JSON.parse(this.db.prepare('SELECT data FROM characters WHERE id = 1').get().data));
     state.copper = this.db.prepare('SELECT copper FROM player WHERE id = 1').get().copper;
     state.goods = this.db.prepare('SELECT * FROM goods ORDER BY id').all().map(g => ({ ...g, buyPrice: engine.playerPrice(g.price) }));
     state.inventory = this.db.prepare('SELECT i.item_id AS id, g.name, i.quantity FROM inventory i JOIN goods g ON g.id = i.item_id ORDER BY i.item_id').all().map(i => ({ ...i }));

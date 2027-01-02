@@ -51,7 +51,7 @@ export class DmService {
     const p = result.event.payload;
     const fallback = {
       item_purchased: `你花费 ${p.cost} 铜币，买下了 ${p.quantity} 件${p.name}。`,
-      traveled: `你来到${p.location}。`,
+      traveled: `你来到${p.location}。 ${p.description || ''}`.trim(),
       npc_talked: `${p.name}说：${p.dialogue}`,
       quest_accepted: `你接受了委托「${p.name}」。`,
       quests_discovered: `协会公告上有委托「${p.name}」。${p.description}`,
@@ -61,7 +61,7 @@ export class DmService {
     }[result.event.type];
     let narration = fallback;
     let narrationWarning;
-    if (this.narrateWithModel) {
+    if (this.narrateWithModel && result.event.type !== 'traveled') {
       try {
         const response = await this.adapter.chat({ messages: [
           { role: 'system', content: '根据给定的已执行游戏事件，用一句中文描述结果。不得添加其他行动或改变数值。' },

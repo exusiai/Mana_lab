@@ -22,8 +22,15 @@ export const demoRules = Object.freeze({
 export function createCharacter() {
   const attributes = Object.fromEntries(demoRules.attributes.map(k => [k, 10]));
   const potential = Object.fromEntries(demoRules.attributes.map(k => [k, 100]));
+  const talents = Object.fromEntries(demoRules.attributes.map(k => [k, 0]));
   const s = 10 + 5 * attributes.体质, m = 10 + 5 * attributes.意志;
-  return { attributes, potential, stamina: s, staminaMax: s, spirit: m, spiritMax: m, weapons: {}, skills: {} };
+  return { attributes, potential, talents, stamina: s, staminaMax: s, spirit: m, spiritMax: m, weapons: {}, skills: {} };
+}
+
+// Existing saves have no talent allocation. The total budget and multipliers remain undecided.
+export function withCharacterTalents(character) {
+  const talents = Object.fromEntries(demoRules.attributes.map(k => [k, character.talents?.[k] ?? 0]));
+  return { ...character, talents };
 }
 
 export function level(character) {
