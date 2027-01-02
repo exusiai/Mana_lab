@@ -17,3 +17,16 @@
 ## 下一步评估
 
 用同一个购买与委托场景比较宿主接入所需工作，重点检查自定义角色规则、AI 行动提案与事件回传、手机聊天及频道体验。记录代码复用范围、部署成本、许可和维护成本。现阶段没有完成这些宿主的集成试验。
+
+## Tableloom 小规模测试
+
+测试源码版本 [6081380](https://github.com/daeken/Tableloom/tree/6081380f1c38f3192e4a8cf2d524b5e85214579a)，MIT。
+
+- 使用 Node 24 安装依赖，分别构建 Web 和服务端。服务在本机启动，首页返回 HTTP 200。
+- 通过实际 SDK 的 `defineSystem` 和 `defineDocumentAction` 注册购买动作，复用 Manalab 游戏规则，验证购买后的钱包与背包。
+- 使用 Tableloom 聊天和文档格式验证事件及角色数据。其聊天格式目前区分 public/gm，个人和小队频道需要扩展。
+- 尚未完成实时会话中的动作持久化、移动端界面或 Ollama 编排集成。此次没有引入第三方源码到项目。
+
+结论是 SDK 有直接复用价值，完整宿主值得继续做一次可玩的集成试验。其现成模块仍是脚手架，已有 UI 以 React/Pixi 战术桌面为中心。接入需实现 Manalab 系统模块、DM 行动桥接及移动聊天布局。自托管服务需要运行 Node，无法直接部署到 GitHub Pages。当前网页试玩应继续保留。
+
+复现测试时，在上述版本的 Tableloom 仓库内运行 `npm ci`，然后执行 `node --import tsx <Mana_lab绝对路径>/dm/experiments/tableloom-probe.js <Tableloom绝对路径>`。需要 Node 24。
