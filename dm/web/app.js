@@ -1,6 +1,30 @@
 import { api, mode } from './client.js';
 
 const el = id => document.getElementById(id);
+// Keep the app frame in the visible viewport when a mobile keyboard opens.
+// Only the log scrolls. The header and composer remain in the frame.
+let viewportFrame = 0;
+function syncViewport() {
+  cancelAnimationFrame(viewportFrame);
+  viewportFrame = requestAnimationFrame(() => {
+    const viewport = window.visualViewport;
+    if (viewport && viewport.scale === 1) {
+      document.documentElement.style.setProperty('--visual-height', viewport.height + 'px');
+      document.documentElement.style.setProperty('--visual-top', viewport.offsetTop + 'px');
+    } else {
+      document.documentElement.style.removeProperty('--visual-height');
+      document.documentElement.style.removeProperty('--visual-top');
+    }
+    if (document.activeElement === el('input')) {
+      requestAnimationFrame(() => { el('log').scrollTop = el('log').scrollHeight; });
+    }
+  });
+}
+window.visualViewport?.addEventListener('resize', syncViewport);
+window.visualViewport?.addEventListener('scroll', syncViewport);
+window.addEventListener('resize', syncViewport);
+el('input').addEventListener('focus', syncViewport);
+syncViewport();
 const paths = {
   menu: '<path d="M4 7h16M4 12h11M4 17h16"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
