@@ -13,7 +13,8 @@ export class DemoAdapter {
     else if (/前往|去|走到|返回|回到/.test(input)) {
       target = input.includes('协会') ? '冒险者协会' : ['商店', '遗迹入口'].find(name => input.includes(name)) || '';
       kind = target ? 'travel' : 'clarify';
-    } else if (/交付|交还|提交委托/.test(input)) kind = 'complete_quest';
+    } else if (/观察判定|判定观察/.test(input)) kind = 'check_observe';
+    else if (/交付|交还|提交委托/.test(input)) kind = 'complete_quest';
     else if (/接受|接取|领取委托/.test(input)) kind = 'accept_quest';
     else if (/调查|查探/.test(input)) { target = input.includes('石碑') ? '石碑' : ''; kind = target ? 'investigate' : 'clarify'; }
     else if (/交谈|对话|询问/.test(input)) { target = input.includes('维斯佩尔') ? '维斯佩尔' : input.includes('联络员') ? '联络员' : ''; kind = target ? 'talk' : 'clarify'; }
@@ -43,8 +44,8 @@ export class DmService {
       const names = state.goods.map(g => g.name).join('、');
       return { narration: location.description + (location.id === 'shop' ? ` 商品有${names}。` : ''), usage };
     }
-    const result = intent.kind === 'buy_item'
-      ? this.store.purchase(intent.item, intent.quantity)
+    const result = intent.kind === 'buy_item' ? this.store.purchase(intent.item, intent.quantity)
+      : intent.kind === 'check_observe' ? this.store.observeCheck()
       : this.store.townAction(intent.kind, intent.item);
     if (!result.ok) return { narration: result.reason, usage };
     const p = result.event.payload;
@@ -55,6 +56,7 @@ export class DmService {
       quest_accepted: `你接受了委托「${p.name}」。`,
       clue_found: p.clue,
       quest_completed: `你完成了「${p.name}」，获得 ${p.reward} 铜币。`,
+      action_checked: `观察判定${p.success ? '成功' : '失败'}，结果 ${p.result}，难度 ${p.dc}，消耗 ${p.spiritCost} 精神力。`,
     }[result.event.type];
     let narration = fallback;
     let narrationWarning;

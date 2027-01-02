@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { town, findLocation } from './town.js';
+import { createCharacter, level, resolveCheck, spendResource } from './character-rules.js';
 
 // Demo content. Prices and quantities are configurable prototype values.
 const catalog = [
@@ -19,16 +20,20 @@ export class GameStore {
       CREATE TABLE IF NOT EXISTS inventory (item_id TEXT PRIMARY KEY, quantity INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT NOT NULL, payload TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS town_progress (id INTEGER PRIMARY KEY, location TEXT NOT NULL, quest TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS characters (id INTEGER PRIMARY KEY, data TEXT NOT NULL);
     `);
     this.db.prepare('INSERT OR IGNORE INTO player VALUES (1, 500)').run();
     this.db.prepare("INSERT OR IGNORE INTO town_progress VALUES (1, 'shop', 'available')").run();
+    this.db.prepare('INSERT OR IGNORE INTO characters VALUES (1, ?)').run(JSON.stringify(createCharacter()));
     const insert = this.db.prepare('INSERT OR IGNORE INTO goods VALUES (?, ?, ?, ?)');
     for (const item of catalog) insert.run(item.id, item.name, item.price, item.stock);
   }
 
   state() {
     const progress = this.db.prepare('SELECT location, quest FROM town_progress WHERE id = 1').get();
+    const character = JSON.parse(this.db.prepare('SELECT data FROM characters WHERE id = 1').get().data);
     return {
+      character: { ...character, level: level(character) },
       town: { ...town, location: progress.location, questStatus: progress.quest },
       copper: this.db.prepare('SELECT copper FROM player WHERE id = 1').get().copper,
       capacity,
@@ -36,6 +41,27 @@ export class GameStore {
       inventory: this.db.prepare('SELECT i.item_id AS id, g.name, i.quantity FROM inventory i JOIN goods g ON g.id = i.item_id ORDER BY i.item_id').all(),
       events: this.db.prepare('SELECT id, type, payload FROM events ORDER BY id DESC LIMIT 30').all().map(e => ({ ...e, payload: JSON.parse(e.payload) })),
     };
+  }
+
+  observeCheck({ random } = {}) {
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const character = JSON.parse(this.db.prepare('SELECT data FROM characters WHERE id = 1').get().data);
+      const spend = spendResource(character, 'spirit', 2);
+      if (!spend.ok) {
+        this.db.exec('ROLLBACK');
+        return { ok: false, reason: '精神力不足，仍可进行普通对话。' };
+      }
+      const check = resolveCheck(character, 'observe', { ...(random ? { random } : {}) });
+      this.db.prepare('UPDATE characters SET data = ? WHERE id = 1').run(JSON.stringify(character));
+      const payload = { action: 'observe', ...check, spiritCost: spend.cost };
+      const result = this.db.prepare('INSERT INTO events (type, payload) VALUES (?, ?)').run('action_checked', JSON.stringify(payload));
+      this.db.exec('COMMIT');
+      return { ok: true, event: { id: Number(result.lastInsertRowid), type: 'action_checked', payload } };
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
   }
 
   purchase(itemName, quantity) {

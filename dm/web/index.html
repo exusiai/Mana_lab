@@ -20,7 +20,7 @@ ul{padding-left:20px} @media(max-width:700px){.grid{grid-template-columns:1fr}ma
 </section>
 <aside>
 <section class="card"><h2>城镇</h2><div id="location"></div><div id="quest"></div><p class="muted" id="places"></p></section>
-<section class="card"><h2>角色</h2><div id="wallet"></div><h2>背包</h2><ul id="bag"></ul></section>
+<section class="card"><h2>角色</h2><div id="wallet"></div><div id="resources"></div><h2>背包</h2><ul id="bag"></ul></section>
 <section class="card"><h2>商店</h2><ul id="goods"></ul></section>
 <section class="card"><h2>交易事件</h2><ul id="events"></ul></section>
 </aside>
@@ -40,13 +40,15 @@ function render(s) {
   el('quest').textContent = `委托「${s.town.quest.name}」：${labels[s.town.questStatus]}`;
   el('places').textContent = '地点：' + s.town.locations.map(l => l.name).join('、');
   el('wallet').textContent = `钱包：${s.copper} 铜币`;
+  const c = s.character;
+  el('resources').textContent = `等级 ${c.level} · 体力 ${c.stamina}/${c.staminaMax} · 精神 ${c.spirit}/${c.spiritMax}`;
   list('bag', s.inventory.length ? s.inventory.map(i => `${i.name} × ${i.quantity}`) : ['背包为空']);
   list('goods', s.goods.map(g => `${g.name} · ${g.buyPrice} 铜币 · 库存 ${g.stock}`));
   list('events', s.events.length ? s.events.map(e => {
     const p = e.payload;
     const descriptions = { item_purchased: `购入 ${p.name} × ${p.quantity}`, traveled: `前往${p.location}`,
       npc_talked: `与${p.name}交谈`, quest_accepted: `接受${p.name}`, clue_found: `调查${p.target}`,
-      quest_completed: `完成${p.name}，奖励 ${p.reward} 铜币` };
+      quest_completed: `完成${p.name}，奖励 ${p.reward} 铜币`, action_checked: `观察判定${p.success ? '成功' : '失败'}` };
     return `#${e.id} ${descriptions[e.type] || e.type}`;
   }) : ['暂无事件']);
 }
